@@ -16,7 +16,7 @@ The supplied CSV is a set of master lists, not historical ticket records. It sup
 
 ## First deployment
 
-1. Run `database/schema.sql` **once**, then apply `database/migrations/002_legacy_continuity.sql` and `database/migrations/003_energy_access.sql` in your Supabase project's SQL Editor. For an existing installation, apply only unapplied migrations. It creates two tables and the guarded save-ticket function in one transaction. For an existing installation, write an incremental migration rather than rerunning this initializer.
+1. Run `database/schema.sql` **once**, then apply every file in `database/migrations/` in number order in your Supabase project's SQL Editor. For an existing installation, apply only unapplied migrations, and never rerun the initializer. `database/test/run.sh` builds this exact chain from empty in CI, so the repository alone reproduces the database.
 2. Set the Project URL and **publishable** key in `config.js`. Never use a secret or `service_role` key.
 3. In GitHub repository **Settings → Pages**, choose **GitHub Actions**. Push to `main` to run `.github/workflows/pages.yml`. Only the six website files are included in the published artifact.
 4. In Supabase **Authentication → URL Configuration**, set the Site URL to the final Pages URL, including its repository path and trailing slash. Add that exact URL to allowed redirect URLs. Invite/password-reset emails return here.
@@ -74,7 +74,7 @@ A missing or invalid original creation date stays null; it is not replaced with 
 
 An imported historical assignee stays attached even before that person has an account. Managers can continue editing the record without silently losing this assignment. Reassignments still require active staff, and an imported name does not grant authentication or broader access. Add an invited staff account with the matching unique display name to enable that technician's access. The team workload view includes historical assignees explicitly labelled as awaiting an account.
 
-Private import SQL and customer extracts must never be committed to this public repository. Migration inserts should use deterministic identity, duplicate-number protection, a transaction and a post-import reconciliation. Existing live tickets must never be overwritten by a workbook re-import. `database/verify_legacy.sql` exercises continuity cases with rollback-only fictional fixtures. Legacy source metadata remains outside the writeable payload of `save_ticket`.
+Private import SQL and customer extracts must never be committed to this public repository. Migration inserts should use deterministic identity, duplicate-number protection, a transaction and a post-import reconciliation. Existing live tickets must never be overwritten by a workbook re-import. `database/test/v1/20_legacy.sql` and `database/test/v2/` exercise continuity cases with fictional fixtures. Legacy source metadata is not writable through any API function.
 
 
 ## Energy access and workbook work areas
@@ -89,7 +89,7 @@ Deploy `supabase/functions/energy-members/index.ts` as the `energy-members` Edge
 
 `staff_directory` and `reference_lists` were populated from private source extracts. Those extracts and real invitation recipients must not be committed to this public repository. The database source directory has 11 people and 37 catalogue items; the public demo deliberately uses a smaller fictional roster. Listing a person is distinct from approving an account.
 
-Run `database/verify_energy_access.sql` alongside the existing permission/legacy tests to verify outsider denial, self-approval/promotion denial, administrator-only management and deactivation. All fixtures roll back. Email delivery still depends on the configured Supabase mail provider; check the recipient's inbox and use your organisation's SMTP configuration for wider rollout.
+`database/test/energy_access.sql` runs alongside the permission/legacy tests to verify outsider denial, self-approval/promotion denial, administrator-only management and deactivation. All fixtures roll back. Email delivery still depends on the configured Supabase mail provider; check the recipient's inbox and use your organisation's SMTP configuration for wider rollout.
 
 ### Invitations on hold
 Apply `database/migrations/004_invitation_hold.sql` after migration 003 and redeploy `energy-members`. Team access stores draft invitations privately without creating Auth users or granting membership. The active workbook directory seeds the pending list, skipping existing approved accounts. Unmapped workbook roles are excluded for review. Administrators review roles/inclusion, record Operations approval, then explicitly release the pending batch. Every roster edit restores the hold; the server refuses invitations while held or for unlisted/excluded entries. Sending stops on failure and preserves completed entries for safe review/retry. The hold is restored when the batch finishes. Already sent invitations cannot be recalled by placing the batch on hold; deactivate those memberships if required.
@@ -99,3 +99,26 @@ Active administrators can use **Team access → Approved members → Generate pa
 
 ### Direct account password setting
 Active administrators can use **Team access → Approved members → Set account password** for an existing active approved account. The administrator enters and confirms a unique 16–128 character password and explicitly saves it. The server resolves the target through the admin-only membership RPC, updates its password through Supabase Auth Admin, and confirms that already-approved account for sign-in. No email is sent, no member is created, and pending invitations remain held. The interface clears password fields after a request and on close; passwords are not written to app tables or browser storage. Share the password privately with its recipient. This password has no automatic expiry or enforced first-login change.
+
+
+## Database tests
+
+`database/test/run.sh` runs on every push and pull request (`.github/workflows/pages.yml`); Pages deploys only after it passes. It needs a PostgreSQL 16 server reachable through the usual `PG*` variables and runs on plain PostgreSQL through `database/test/supabase_stub.sql`, which stands in for the Supabase `auth` schema, API roles and realtime publication. Never apply the stub to a real project. The run:
+
+1. builds the v1 database (schema plus migrations 002-004) and runs the v1 and access tests;
+2. loads `fixture_v1.sql`, fictional tickets written through the v1 save function in the exact note formats the v1 front end used;
+3. applies migration 005 and every later migration, then runs the v2 migration, permission and access tests;
+4. proves migration 005 aborts as a whole, leaving v1 unchanged, when v1 data breaks a rule.
+
+`database/live_check_invitation_hold.sql` needs a real administrator profile and is run by hand against the live project only.
+
+## Ticket model v2 (migration 005)
+
+Migration 005 replaces the single-JSON ticket with columns, links assignees by account id, moves history to `ticket_events` (changed fields only, form fields in `detail`) and materials to `ticket_materials`, keeps dropdown values in `ref_values` and the catalogue in `material_catalogue`, and publishes the ticket tables for realtime. Writes go through `create_ticket`, `update_ticket`, `add_ticket_note`, `record_technical_activity`, `record_customer_update` and `add_ticket_material`. The v1 table is kept, closed to the API, as `tickets_v1`.
+
+**Do not apply 005 until the v2 front end is released.** The v1 front end cannot read or save v2 tickets. Cut-over order:
+
+1. Run `database/preflight_005.sql` in the SQL Editor. Resolve every `BLOCKS MIGRATION` row, and review the rest.
+2. Take a database backup.
+3. Apply `005_ticket_model_v2.sql`. It runs in one transaction and aborts, changing nothing, if its reconciliation fails.
+4. Deploy the v2 front end in the same window.
