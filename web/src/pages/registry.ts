@@ -1,0 +1,24 @@
+import type { Ctx } from '../app';
+import { isManaging } from '../domain';
+import type { Profile } from '../types';
+import { overviewPage } from './overview';
+import { ticketsPage } from './tickets';
+import { techPage, managerPage } from './work';
+import { reportPage } from './report';
+import { workloadPage, cataloguePage, listsPage, exportsPage } from './reference-pages';
+import { accessPage } from './access';
+
+export type PageKey = 'overview' | 'tickets' | 'tech' | 'manager' | 'report' | 'workload' | 'catalogue' | 'lists' | 'exports' | 'access';
+
+export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: Ctx): HTMLElement; allowed?(me: Profile): boolean }> = {
+  overview: { title: 'Overview', render: overviewPage },
+  tickets: { title: 'Tickets', lede: 'Every request, most urgent first.', render: ticketsPage },
+  tech: { title: 'Site work', lede: 'Record what was done on site, the time spent and the outcome.', render: techPage },
+  manager: { title: 'Customer updates', lede: 'Record each contact with the customer and decide the next step.', render: managerPage, allowed: (me) => isManaging(me.role) },
+  report: { title: 'Ticket report', lede: 'The full record of one request, ready to print or save as PDF.', render: reportPage },
+  workload: { title: 'Team workload', lede: 'Open tickets per person, so work can be shared fairly.', render: workloadPage },
+  catalogue: { title: 'Materials', lede: 'The standard parts and units used on tickets.', render: cataloguePage },
+  lists: { title: 'Lists', lede: 'The choices offered in forms, and the original workbook directory.', render: listsPage },
+  exports: { title: 'Reports and export', render: exportsPage },
+  access: { title: 'Team access', lede: 'Who can sign in, and what they can do.', render: accessPage, allowed: (me) => me.role === 'admin' },
+};
