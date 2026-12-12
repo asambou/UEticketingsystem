@@ -1,6 +1,6 @@
-# Unique Energy Service Desk
+# Unique Group Service Desk
 
-A lightweight service desk tailored to Unique Energy's energy-service operations. The web interface runs on GitHub Pages; Supabase provides staff authentication and a shared PostgreSQL database. No server secrets are shipped to the browser.
+A lightweight service desk tailored to Unique Group's energy-service operations. The web interface runs on GitHub Pages; Supabase provides staff authentication and a shared PostgreSQL database. No server secrets are shipped to the browser.
 
 ## Features
 
