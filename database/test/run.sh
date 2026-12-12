@@ -6,6 +6,7 @@
 #   3. fixture_v1.sql                            (realistic v1 tickets, committed)
 #   4. migration 005                             (aborts on any reconciliation error)
 #   5. v2 tests + energy access test
+#   6. v2 activity, rollback_005.sql, v1 tests again, then 005 re-applied
 # Usage: database/test/run.sh [database-name]
 # Connection settings come from the usual PG* environment variables.
 set -euo pipefail
@@ -25,6 +26,14 @@ for m in database/migrations/*.sql; do
   case "$m" in */00[2-5]_*) ;; *) run "$m" ;; esac
 done
 for t in database/test/v2/*.sql database/test/energy_access.sql; do run "$t"; done
+# Rollback: real v2 work, roll back, prove v1 is whole again, then re-apply 005.
+run database/test/rollback/00_v2_activity.sql
+run database/rollback_005.sql
+run database/test/rollback/10_restored.sql
+for t in database/test/v1/*.sql database/test/energy_access.sql; do run "$t"; done
+run database/migrations/005_ticket_model_v2.sql
+run database/test/v2/20_permissions.sql
+echo " PASS: migration 005 applies again after a rollback."
 echo "== abort check"
 bash database/test/abort_check.sh "${DB}_abort"
 echo "ALL SQL TESTS PASSED"
