@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # Which front end Pages serves. v1 = the files in the repository root.
+  # Switch to v2 (web/) in the same window as database migration 005.
+  FRONTEND: v1
 jobs:
   database-tests:
     runs-on: ubuntu-latest
@@ -29,8 +33,29 @@ jobs:
       - uses: actions/checkout@v4
       - name: Migrations, upgrade path and permission tests
         run: bash database/test/run.sh
+  frontend-v2:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Type check and build
+        run: npm run build
+      - name: Unit, demo, contract and page tests
+        run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-v2-dist
+          path: web/dist
   deploy:
-    needs: database-tests
+    needs: [database-tests, frontend-v2]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
@@ -45,12 +70,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare public website only
+      - uses: actions/download-artifact@v4
+        if: env.FRONTEND == 'v2'
+        with:
+          name: frontend-v2-dist
+          path: _site
+      - name: Prepare public website only (v1)
+        if: env.FRONTEND == 'v1'
         run: |
           mkdir _site
           cp index.html demo.html styles.css app.js lists.js config.js _site/
           cp -r assets _site/
-          touch _site/.nojekyll
+      - run: touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -121,4 +121,21 @@ Migration 005 replaces the single-JSON ticket with columns, links assignees by a
 1. Run `database/preflight_005.sql` in the SQL Editor. Resolve every `BLOCKS MIGRATION` row, and review the rest.
 2. Take a database backup.
 3. Apply `005_ticket_model_v2.sql`. It runs in one transaction and aborts, changing nothing, if its reconciliation fails.
-4. Deploy the v2 front end in the same window.
+4. In the same window, change `FRONTEND: v1` to `FRONTEND: v2` in `.github/workflows/pages.yml` and push to `main`. Pages then serves the build of `web/` instead of the root files.
+5. Sign in, open a ticket, save a change, and confirm it appears in a second browser without refreshing (live updates).
+
+## Front end v2 (`web/`)
+
+TypeScript with plain DOM, built with Vite. It talks to the v2 database functions through `src/backend/supabase.ts`; `demo.html` runs the same app on `src/backend/demo.ts`, an in-browser copy of the database rules with fictional data that never contacts Supabase. Live updates use Supabase Realtime on the tables migration 005 publishes. Sessions are kept per browser tab.
+
+```sh
+cd web
+npm ci
+npm run dev
+npm test
+npm run build
+```
+
+`npm test` covers the ticket rules, the demo backend, the rendered pages and a contract check that reads `database/` and fails if the front end calls a function with a parameter it does not have, reads a missing table or column, or lists values that differ from what migration 005 seeds. CI runs it on every push; Pages deploys only after both the database tests and these pass.
+
+The v1 root files (`index.html`, `demo.html`, `app.js`, `lists.js`, `styles.css`, `config.js`) stay deployed until the cut-over and can be removed in a later change once v2 is live.

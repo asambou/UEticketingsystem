@@ -1,0 +1,47 @@
+import type {
+  CustomerUpdate, Member, NewTicket, Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
+} from '../types';
+
+/** Raised when a ticket changed since it was loaded (database error 40001). */
+export class ConflictError extends Error {
+  constructor() { super('Someone else changed this ticket. It has been reloaded; check it and try again.'); }
+}
+/** Raised when the signed-in account has no active staff profile. */
+export class NotMemberError extends Error {
+  constructor() { super('Your account is not an active staff member. Ask an administrator to approve your access.'); }
+}
+
+export interface Backend {
+  readonly mode: 'live' | 'demo';
+  /** True when a session exists (signed in), whether or not it is an approved member. */
+  hasSession(): Promise<boolean>;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+  requestPasswordReset(email: string): Promise<void>;
+  setOwnPassword(password: string): Promise<void>;
+  load(): Promise<Snapshot>;
+  /** Current role and active flag of the signed-in profile, or null if it no longer exists. */
+  myMembership(): Promise<Pick<Profile, 'role' | 'active'> | null>;
+
+  createTicket(id: string, t: NewTicket): Promise<Ticket>;
+  updateTicket(id: string, version: number, changes: TicketChanges, note?: string): Promise<Ticket>;
+  addNote(id: string, type: string, activity: string, completion: string, note: string): Promise<void>;
+  recordTechnical(id: string, version: number, a: TechnicalActivity): Promise<Ticket>;
+  recordCustomer(id: string, version: number, u: CustomerUpdate): Promise<Ticket>;
+  addMaterial(id: string, material: string, qty: number): Promise<void>;
+
+  /** Calls back when tickets, history or materials change anywhere. Returns an unsubscribe function. */
+  subscribe(onChange: () => void): () => void;
+
+  admin: {
+    members(): Promise<Member[]>;
+    updateMember(id: string, role: Role, active: boolean): Promise<void>;
+    queue(): Promise<{ queue: QueueEntry[]; release: Release }>;
+    stage(email: string, name: string, role: Role, notes: string, included: boolean): Promise<void>;
+    setRelease(approved: boolean, reference: string): Promise<void>;
+    markSent(email: string): Promise<void>;
+    invite(email: string, name: string, role: Role): Promise<string>;
+    setupLink(memberId: string): Promise<{ link: string; email: string }>;
+    setMemberPassword(memberId: string, password: string): Promise<string>;
+  } | null;
+}
