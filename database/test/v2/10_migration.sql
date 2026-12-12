@@ -44,7 +44,13 @@ begin
   if t.assignee_id is not null or t.legacy_assignee <> 'Old Workbook Tech' or t.due is not null
      or t.category <> 'Old Workbook Category' or t.created_at is not null or t.legacy_source->>'source_row' <> '2' then
     raise exception 'FAIL: L1 legacy handling'; end if;
-  if exists (select 1 from public.ticket_events where ticket_id = t.id) then raise exception 'FAIL: L1 gained events'; end if;
+  -- Imported entries: the dateless one stays dateless; the workbook activity becomes site work and keeps its row whole.
+  if (select string_agg(kind || ':' || coalesce(at::text, 'no time'), ',' order by id) from public.ticket_events where ticket_id = t.id)
+     <> 'update:no time,technical:2026-09-01 16:16:00+00' then raise exception 'FAIL: L1 imported events %', (select string_agg(kind || ':' || coalesce(at::text, 'no time'), ',' order by id) from public.ticket_events where ticket_id = t.id); end if;
+  select * into e from public.ticket_events where ticket_id = t.id and kind = 'technical';
+  if e.detail->>'activity' <> 'Site Survey' or e.detail->>'vehicle' <> 'bjl:3340' or e.detail->>'action' <> 'Replaced fuse' or e.detail ? 'notes'
+     or e.detail->'v1_extra'->'source_activity'->>'Submitted By' <> 'Old Workbook Tech' or e.detail->'v1_extra'->'source_activity'->>'' <> '' or e.actor_id is not null then
+    raise exception 'FAIL: imported activity detail %', e.detail; end if;
 
   -- L2: name matched a profile, so it is linked; its first event is an edit, not a creation.
   select * into t from public.tickets where number = 'WB-0002';

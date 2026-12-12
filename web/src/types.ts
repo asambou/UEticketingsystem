@@ -51,7 +51,8 @@ export type EventKind = 'created' | 'update' | 'note' | 'technical' | 'customer'
 export interface TicketEvent {
   id: number;
   ticket_id: string;
-  at: string;
+  /** Null only for imported entries whose original time was never recorded. */
+  at: string | null;
   actor_id: string | null;
   actor_name: string;
   kind: EventKind;

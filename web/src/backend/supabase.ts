@@ -62,7 +62,8 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       const [profiles, tickets, events, materials, refs, catalogue, directory] = await Promise.all([
         sb.from('profiles').select('id,name,role,active').order('name'),
         sb.from('tickets').select('*').order('created_at', { ascending: false, nullsFirst: false }),
-        sb.from('ticket_events').select('*').order('at'),
+        // Insertion order is the true order; imported entries may have no time.
+        sb.from('ticket_events').select('*').order('id'),
         sb.from('ticket_materials').select('*').order('id'),
         sb.from('ref_values').select('list_key,value,sort,selectable').order('list_key').order('sort'),
         sb.from('material_catalogue').select('name,unit').eq('active', true).order('sort'),

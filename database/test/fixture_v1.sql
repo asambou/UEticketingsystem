@@ -16,7 +16,10 @@ insert into public.profiles(id, name, role) values
 insert into public.tickets(id, number, data, created_at, legacy_source, events) values
 ('00000000-0000-4000-8000-0000000000c1', 'WB-0001',
  '{"title":"Legacy inverter fault","customer":"Fixture Lodge","phone":"","location":"Kololi","category":"Old Workbook Category","priority":"High","team":"Technical","assignee":"Old Workbook Tech","due":"","channel":"Not recorded","description":"Imported from workbook","status":"Resolved","resolution":"Replaced fuse","satisfaction":"Not Yet Confirmed","materials":[]}',
- null, '{"source_ticket_id":"WB-0001","workbook":"fixture.xlsx","source_sheet":"Tickets","source_row":2,"ticket":{"Service Request No.":"SR-1"}}', '[]'),
+ null, '{"source_ticket_id":"WB-0001","workbook":"fixture.xlsx","source_sheet":"Tickets","source_row":2,"ticket":{"Service Request No.":"SR-1"}}',
+ -- Same shapes as the live import: an entry with no recorded time, and a site-work entry carrying the original workbook row.
+ '[{"at":null,"actor":"Workbook Clerk","type":"Imported record","note":"Imported record. Original ticket WB-0001 / SR-1."},
+   {"at":"2026-09-01T16:16:00+00:00","actor":"Old Workbook Tech","type":"Imported technical activity","note":"UE-ACT-260901-0001 · Site Survey · Completed · Status: Resolved Action taken: Replaced fuse","source_activity":{"":"","Activity Type":"Site Survey","Completion Status":"Completed","Vehicle No.":"bjl:3340","Action Taken":"Replaced fuse","Technician Notes":"","Time Started":"1/0/1900 0:01","Time Completed":"1/0/1900 0:30","Submitted By":"Old Workbook Tech"}}]'),
 -- L2: imported, then edited once in v1 (so its first event is an edit, not a creation).
 ('00000000-0000-4000-8000-0000000000c2', 'WB-0002',
  '{"title":"Legacy battery check","customer":"Fixture Office","phone":"220 000 0000","location":"Banjul","category":"Battery Bank","priority":"Medium","team":"Technical","assignee":"Fixture Tech","due":"2026-11-01","channel":"Call","description":"Imported from workbook","status":"Open","resolution":"","satisfaction":"Not Yet Confirmed","materials":[]}',
