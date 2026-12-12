@@ -9,7 +9,7 @@ permissions:
 env:
   # Which front end Pages serves. v1 = the files in the repository root.
   # Switch to v2 (web/) in the same window as database migration 005.
-  FRONTEND: v1
+  FRONTEND: v2
 jobs:
   database-tests:
     runs-on: ubuntu-latest
