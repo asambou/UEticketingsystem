@@ -50,10 +50,6 @@ jobs:
         run: npm run build
       - name: Unit, demo, contract and page tests
         run: npm test
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-v2-dist
-          path: web/dist
   deploy:
     needs: [database-tests, frontend-v2]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -70,11 +66,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      # Built here rather than passed as a second artifact: deploy-pages could
+      # not find its github-pages artifact when another artifact was present.
+      - uses: actions/setup-node@v4
         if: env.FRONTEND == 'v2'
         with:
-          name: frontend-v2-dist
-          path: _site
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build front end v2
+        if: env.FRONTEND == 'v2'
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          cp -r dist ../_site
       - name: Prepare public website only (v1)
         if: env.FRONTEND == 'v1'
         run: |
