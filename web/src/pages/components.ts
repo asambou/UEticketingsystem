@@ -53,7 +53,9 @@ export function timeline(events: TicketEvent[], kinds?: TicketEvent['kind'][]) {
         e.update_type && e.update_type !== 'Internal Follow-up' ? h('span', { class: 'via' }, e.update_type) : null),
       showNote ? h('p', { class: 'ev-note' }, e.note) : null,
       details.length ? h('dl', { class: 'ev-detail' }, details.flatMap(([k, v]) => [h('dt', null, DETAIL_LABEL[k]), h('dd', null, String(v))])) : null,
-      changes.length ? h('ul', { class: 'ev-changes' }, changes.map((c) => h('li', null, c))) : null);
+      changes.length ? h('ul', { class: 'ev-changes' }, changes.map((c) => h('li', null, c))) : null,
+      e.detail?.v1_extra ? h('details', { class: 'ev-extra' }, h('summary', null, 'Original workbook record'),
+        h('pre', { class: 'raw' }, JSON.stringify(e.detail.v1_extra, null, 2))) : null);
   }));
 }
 

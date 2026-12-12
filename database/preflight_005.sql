@@ -45,6 +45,13 @@ findings as (
   from v1, jsonb_array_elements(events) e
   where not exists (select 1 from public.profiles p where p.name = e->>'actor')
   group by e->>'actor'
+  union all
+  -- 5. History entries. Missing times stay empty; extra fields are kept whole.
+  select 'history entry with no time (kept, shown as Not recorded)', number, coalesce(e->>'actor', '') from v1, jsonb_array_elements(events) e where e->>'at' is null
+  union all select 'history entry with extra fields (kept in full)', number, (select string_agg(k, ', ') from jsonb_object_keys(e - array['at','actor','type','note','changes']) k)
+  from v1, jsonb_array_elements(events) e where (e - array['at','actor','type','note','changes']) <> '{}'::jsonb
+  union all select 'BLOCKS MIGRATION: history time is not a timestamp', number, e->>'at' from v1, jsonb_array_elements(events) e
+  where e->>'at' is not null and e->>'at' !~ '^\d{4}-\d{2}-\d{2}'
 )
 select * from findings order by finding, number;
 

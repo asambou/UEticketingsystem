@@ -118,7 +118,8 @@ create index tickets_due_idx on public.tickets(due);
 create table public.ticket_events(
   id bigint generated always as identity primary key,
   ticket_id uuid not null references public.tickets(id) on delete restrict,
-  at timestamptz not null default now(),
+  -- Empty only for imported entries whose original time was never recorded.
+  at timestamptz default now(),
   actor_id uuid references public.profiles(id) on delete restrict,
   actor_name text not null,
   kind text not null check (kind in ('created','update','note','technical','customer','material')),
@@ -189,6 +190,8 @@ classified as (
       when e->>'note' like 'TECHNICAL ACTIVITY%' then 'technical'
       when e->>'note' like 'CUSTOMER / MANAGER UPDATE%' then 'customer'
       when e->>'note' like 'Material used:%' then 'material'
+      -- Imported workbook activities carry the original row in source_activity.
+      when e ? 'source_activity' then 'technical'
       when e->>'note' ~ '^[^\n:]+ · [^\n:]+: ' then 'note'
       else 'update'
     end as kind
@@ -209,15 +212,26 @@ select c.ticket_id,
     where c.prev is not null and k <> 'materials' and (c.prev->k) is distinct from (c.e->'changes'->k)
   ), '{}'),
   jsonb_strip_nulls(jsonb_build_object('v1_index', c.o) ||
+    -- Any other v1 fields (such as source_activity) are kept whole.
+    case when (e - array['at','actor','type','note','changes']) <> '{}'::jsonb
+      then jsonb_build_object('v1_extra', e - array['at','actor','type','note','changes']) else '{}'::jsonb end ||
     case c.kind
-      when 'technical' then jsonb_build_object(
+      when 'technical' then case when e ? 'source_activity' then jsonb_build_object(
+        'activity', nullif(e->'source_activity'->>'Activity Type', ''),
+        'completion', nullif(e->'source_activity'->>'Completion Status', ''),
+        'started', nullif(e->'source_activity'->>'Time Started', ''),
+        'completed', nullif(e->'source_activity'->>'Time Completed', ''),
+        'vehicle', nullif(e->'source_activity'->>'Vehicle No.', ''),
+        'action', nullif(e->'source_activity'->>'Action Taken', ''),
+        'notes', nullif(e->'source_activity'->>'Technician Notes', ''))
+      else jsonb_build_object(
         'activity', (regexp_match(e->>'note', '\nActivity: ([^\n]*)'))[1],
         'completion', (regexp_match(e->>'note', '\nCompletion: ([^\n]*)'))[1],
         'started', nullif((regexp_match(e->>'note', '\nStarted: ([^\n]*)'))[1], 'Not recorded'),
         'completed', nullif((regexp_match(e->>'note', '\nCompleted: ([^\n]*)'))[1], 'Not recorded'),
         'vehicle', nullif((regexp_match(e->>'note', '\nVehicle: ([^\n]*)'))[1], 'Not recorded'),
         'action', (regexp_match(e->>'note', '\nAction taken: (.*)\nTechnician notes: '))[1],
-        'notes', (regexp_match(e->>'note', '\nTechnician notes: (.*)$'))[1])
+        'notes', (regexp_match(e->>'note', '\nTechnician notes: (.*)$'))[1]) end
       when 'customer' then jsonb_build_object(
         'contact', (regexp_match(e->>'note', '\nContact: ([^\n]*)'))[1],
         'followup', (regexp_match(e->>'note', '\nFollow-up required: ([^\n]*)'))[1],
@@ -260,6 +274,14 @@ begin
   if bad is not null then raise exception 'Reconciliation failed: fields differ on %', bad; end if;
   if (select count(*) from public.ticket_events) <> (select coalesce(sum(jsonb_array_length(events)), 0) from public.tickets_v1) then
     raise exception 'Reconciliation failed: event count'; end if;
+  if (select count(*) from public.ticket_events where detail ? 'v1_extra') <>
+     (select count(*) from public.tickets_v1, jsonb_array_elements(events) e where (e - array['at','actor','type','note','changes']) <> '{}'::jsonb) then
+    raise exception 'Reconciliation failed: extra event fields'; end if;
+  if exists (select 1 from public.tickets_v1 v cross join lateral jsonb_array_elements(v.events) with ordinality x(e, o)
+             join public.ticket_events te on te.ticket_id = v.id and (te.detail->>'v1_index')::int = x.o
+             where te.at is distinct from (e->>'at')::timestamptz or te.note <> coalesce(e->>'note', '')
+                or te.detail->'v1_extra' is distinct from nullif(e - array['at','actor','type','note','changes'], '{}'::jsonb)) then
+    raise exception 'Reconciliation failed: an event time, note or extra field differs'; end if;
   if (select count(*) from public.ticket_materials) <> (select coalesce(sum(jsonb_array_length(coalesce(data->'materials', '[]'))), 0) from public.tickets_v1) then
     raise exception 'Reconciliation failed: material count'; end if;
 end $$;
