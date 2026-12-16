@@ -144,12 +144,12 @@ The v1 root files (`index.html`, `demo.html`, `app.js`, `lists.js`, `styles.css`
 
 Roles live in `public.staff_roles`: administrator, manager, operations officer, sales, sales executive, finance and technician. The dispatcher role is removed. Every role check reads that table, in the database functions, the invitation edge function and the front end, so adding or changing a role is one row.
 
-- Run tickets (create, assign, close): administrator, manager, operations officer, sales.
-- View tickets only: sales executive, finance.
+- Run tickets (create, assign, close): administrator, manager, operations officer, sales, sales executive.
+- View tickets only: finance.
 - Update their own tickets: technician.
 - Manage access: administrator.
 - `invoice_eligible` marks the roles that may later be given invoice access.
 
-Apply order: run `006_staff_roles.sql` in the SQL Editor, then redeploy the `energy-members` Edge Function so invitations accept the new roles. The migration maps the two queued dispatchers (Amina Yatim and Madina Savage) to sales executive, and stops without changing anything if any other profile or invitation holds a role it cannot map.
+Apply order: run `006_staff_roles.sql` in the SQL Editor, then redeploy the `energy-members` Edge Function so invitations accept the new roles. The migration maps the two queued dispatchers (Amina Yatim and Madina Savage) to sales, and stops without changing anything if any other profile or invitation holds a role it cannot map.
 
 `rollback_005.sql` applies only before 006. CI runs the 005 rollback round trip first, then applies 006 and its tests.

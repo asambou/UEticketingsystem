@@ -6,7 +6,7 @@ import type { CatalogueItem, Lists, StaffRole } from '../types';
 /** Must equal the staff_roles seed in migration 006 (checked by tests/contract.test.ts). */
 export const DEMO_ROLES: StaffRole[] = [
   ['admin', 'Administrator', true, true], ['manager', 'Manager', true, true], ['operations_officer', 'Operations officer', true, true],
-  ['sales', 'Sales', true, true], ['sales_executive', 'Sales executive', false, true], ['finance', 'Finance', false, true],
+  ['sales', 'Sales', true, true], ['sales_executive', 'Sales executive', true, true], ['finance', 'Finance', false, true],
   ['technician', 'Technician', false, false],
 ].map(([key, label, runs, invoice], i) => ({ key: key as string, label: label as string, sort: i + 1, runs_tickets: runs as boolean, invoice_eligible: invoice as boolean }));
 
