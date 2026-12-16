@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { configureRoles } from '../src/domain';
+import { DEMO_ROLES } from '../src/backend/reference';
+
+beforeAll(() => configureRoles(DEMO_ROLES));
 import {
   addDays, byUrgency, checkTicketState, describeChanges, emptyFilter, filterTickets, initials, isOverdue, statusChoices, stageOf, ticketsCsv, today,
 } from '../src/domain';

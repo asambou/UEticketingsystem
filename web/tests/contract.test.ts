@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DEMO_CATALOGUE, DEMO_LISTS_RAW, NOT_SELECTABLE } from '../src/backend/reference';
+import { DEMO_CATALOGUE, DEMO_LISTS_RAW, DEMO_ROLES, NOT_SELECTABLE } from '../src/backend/reference';
 
 const repo = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const sqlFiles = ['database/schema.sql', ...readdirSync(repo('database/migrations')).sort().map((f) => `database/migrations/${f}`)];
@@ -68,6 +68,14 @@ describe('front end matches the database', () => {
     expect(seeded).toEqual(DEMO_LISTS_RAW);
     expect(block).toContain("not (k = 'channel' and v = 'Not recorded')");
     expect(NOT_SELECTABLE).toEqual({ channel: ['Not recorded'] });
+  });
+
+  it('demo roles equal the staff_roles migration 006 seeds', () => {
+    const block = sql.slice(sql.indexOf('insert into public.staff_roles'), sql.indexOf('alter table public.staff_roles'));
+    const seeded = [...block.matchAll(/\('(\w+)', '([^']+)', (\d+), (true|false), (true|false)\)/g)]
+      .map((m) => ({ key: m[1], label: m[2], sort: Number(m[3]), runs_tickets: m[4] === 'true', invoice_eligible: m[5] === 'true' }));
+    expect(seeded.length).toBe(7);
+    expect(seeded).toEqual(DEMO_ROLES);
   });
 
   it('demo catalogue equals the catalogue migration 005 seeds', () => {

@@ -1,7 +1,16 @@
 // Shapes of the data the app works with. They mirror the v2 database
 // (database/migrations/005_ticket_model_v2.sql).
 
-export type Role = 'admin' | 'manager' | 'dispatcher' | 'technician';
+/** A key from the staff_roles table (migration 006). */
+export type Role = string;
+
+export interface StaffRole {
+  key: string;
+  label: string;
+  sort: number;
+  runs_tickets: boolean;
+  invoice_eligible: boolean;
+}
 
 export interface Profile {
   id: string;
@@ -98,6 +107,7 @@ export interface Snapshot {
   events: TicketEvent[];
   materials: MaterialUse[];
   lists: Lists;
+  roles: StaffRole[];
   catalogue: CatalogueItem[];
   directory: DirectoryEntry[];
 }

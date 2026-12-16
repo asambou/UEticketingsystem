@@ -1,7 +1,14 @@
 // Lists and catalogue for the browser-only demo. They must equal what
 // migration 005 seeds into ref_values and material_catalogue; a test parses
 // the migration and fails if the two drift apart.
-import type { CatalogueItem, Lists } from '../types';
+import type { CatalogueItem, Lists, StaffRole } from '../types';
+
+/** Must equal the staff_roles seed in migration 006 (checked by tests/contract.test.ts). */
+export const DEMO_ROLES: StaffRole[] = [
+  ['admin', 'Administrator', true, true], ['manager', 'Manager', true, true], ['operations_officer', 'Operations officer', true, true],
+  ['sales', 'Sales', true, true], ['sales_executive', 'Sales executive', false, true], ['finance', 'Finance', false, true],
+  ['technician', 'Technician', false, false],
+].map(([key, label, runs, invoice], i) => ({ key: key as string, label: label as string, sort: i + 1, runs_tickets: runs as boolean, invoice_eligible: invoice as boolean }));
 
 export const DEMO_LISTS_RAW: Record<string, string[]> = {
   status: ['Open', 'Assigned', 'In Progress', 'Pending Customer', 'Pending Parts', 'Escalated', 'Resolved - Pending Confirmation', 'Resolved', 'Closed', 'Cancelled'],

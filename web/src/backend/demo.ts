@@ -3,11 +3,11 @@
 // real desk (tests/demo.test.ts checks the main rules).
 import type { Backend } from './backend';
 import { ConflictError } from './backend';
-import { DEMO_CATALOGUE, DEMO_LISTS } from './reference';
-import { addDays, checkTicketState, isManaging, listValues, today } from '../domain';
+import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
+import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
 import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent } from '../types';
 
-const KEY = 'ug-service-desk-demo-v2';
+const KEY = 'ug-service-desk-demo-v3';
 
 interface DemoState {
   meId: string;
@@ -19,7 +19,8 @@ interface DemoState {
 }
 
 const PROFILES: Profile[] = [
-  { id: 'demo-dispatcher', name: 'Demo Dispatcher', role: 'dispatcher', active: true },
+  { id: 'demo-ops', name: 'Demo Operations Officer', role: 'operations_officer', active: true },
+  { id: 'demo-finance', name: 'Demo Finance', role: 'finance', active: true },
   { id: 'demo-tech-a', name: 'Demo Technician A', role: 'technician', active: true },
   { id: 'demo-tech-b', name: 'Demo Technician B', role: 'technician', active: true },
   { id: 'demo-tech-c', name: 'Demo Technician C', role: 'technician', active: true },
@@ -39,7 +40,7 @@ export function seedDemo(day = today()): DemoState {
   ];
   const now = Date.now();
   const yymmdd = day.replaceAll('-', '').slice(2);
-  const state: DemoState = { meId: 'demo-dispatcher', profiles: PROFILES, tickets: [], events: [], materials: [], seq: { ticket: 0, event: 0, material: 0 } };
+  const state: DemoState = { meId: 'demo-ops', profiles: PROFILES, tickets: [], events: [], materials: [], seq: { ticket: 0, event: 0, material: 0 } };
   rows.forEach(([title, customer, location, category, priority, status, assignee, dueOffset], i) => {
     const created = new Date(now - (i + 2) * 86_400_000).toISOString();
     const id = `demo-ticket-${i + 1}`;
@@ -51,9 +52,9 @@ export function seedDemo(day = today()): DemoState {
       status, assignee_id: assignee, legacy_assignee: null, due: addDays(day, dueOffset),
       resolution: done ? 'Inspected and serviced; system tested under normal load.' : '',
       satisfaction: status === 'Closed' ? 'Satisfied' : 'Not Yet Confirmed',
-      created_at: created, created_by: 'demo-dispatcher', updated_at: created, version: 1, legacy_source: null,
+      created_at: created, created_by: 'demo-ops', updated_at: created, version: 1, legacy_source: null,
     });
-    state.events.push({ id: ++state.seq.event, ticket_id: id, at: created, actor_id: 'demo-dispatcher', actor_name: 'Demo Dispatcher', kind: 'created', update_type: 'Internal Follow-up', note: 'Ticket created.', changes: {}, detail: {} });
+    state.events.push({ id: ++state.seq.event, ticket_id: id, at: created, actor_id: 'demo-ops', actor_name: 'Demo Operations Officer', kind: 'created', update_type: 'Internal Follow-up', note: 'Ticket created.', changes: {}, detail: {} });
     if (i === 0) {
       state.events.push({ id: ++state.seq.event, ticket_id: id, at: new Date(now - 3_600_000).toISOString(), actor_id: 'demo-tech-a', actor_name: 'Demo Technician A', kind: 'technical', update_type: 'Internal Follow-up', note: 'Technical activity: Troubleshooting - In Progress', changes: { status: ['Assigned', 'In Progress'] }, detail: { activity: 'Troubleshooting', completion: 'In Progress', action: 'Checked the inverter error log; trips when the borehole pump starts.', vehicle: 'Demo van 1' } });
     }
@@ -67,6 +68,7 @@ const LIST_OF: Record<string, string> = { category: 'category', priority: 'prior
 const LENGTHS: Record<string, [number, number]> = { title: [1, 160], customer: [1, 120], location: [1, 180], description: [1, 6000] };
 
 export function demoBackend(storage: Storage = window.localStorage): Backend & { reset(): void; switchUser(id: string): void; users(): Profile[] } {
+  configureRoles(DEMO_ROLES);
   let s: DemoState;
   try { s = JSON.parse(storage.getItem(KEY) ?? 'null') ?? seedDemo(); } catch { s = seedDemo(); }
   const save = () => storage.setItem(KEY, JSON.stringify(s));
@@ -149,13 +151,13 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async requestPasswordReset() {},
     async setOwnPassword() {},
     async load(): Promise<Snapshot> {
-      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, catalogue: DEMO_CATALOGUE, directory: [] });
+      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: DEMO_CATALOGUE, directory: [] });
     },
     async myMembership() { return { role: me().role, active: true }; },
 
     async createTicket(id, t) {
       const actor = me();
-      if (!isManaging(actor.role)) throw new Error('Only managers and dispatchers can create tickets');
+      if (!isManaging(actor.role)) throw new Error('Your role cannot create tickets');
       if (s.tickets.some((x) => x.id === id)) throw new Error('This ticket was already created');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(t.due)) throw new Error('A valid follow-up date is required');
       const n: Ticket = {
@@ -196,7 +198,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
       return change(id, version, c, 'technical', 'Internal Follow-up', `Technical activity: ${a.activity} - ${a.completion}`, detail);
     },
     async recordCustomer(id, version, u) {
-      if (!isManaging(me().role)) throw new Error('Only dispatchers, managers and administrators record customer updates');
+      if (!isManaging(me().role)) throw new Error('Your role cannot record customer updates');
       ref('update_type', u.type, 'update type'); ref('yes_no', u.followup, 'follow-up answer'); ref('yes_no', u.escalation, 'escalation answer');
       required(u.notes, 'Customer update notes', 3000);
       required(u.next_action, 'Next action', 1000);

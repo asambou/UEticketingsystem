@@ -1,12 +1,20 @@
 // Pure rules and helpers. No DOM, no network: everything here is unit tested.
-import type { Lists, Profile, Role, Ticket, TicketEvent, MaterialUse } from './types';
+import type { Lists, Profile, Role, StaffRole, Ticket, TicketEvent, MaterialUse } from './types';
 
 export const TIME_ZONE = 'Africa/Banjul';
 export const RESOLVED = ['Resolved - Pending Confirmation', 'Resolved', 'Closed'];
 export const FINISHED = ['Resolved', 'Closed', 'Cancelled'];
-export const MANAGING: Role[] = ['admin', 'manager', 'dispatcher'];
-
-export const isManaging = (role: Role | undefined) => !!role && MANAGING.includes(role);
+// Roles come from the database (staff_roles). configureRoles() is called with
+// every load, so these follow the table rather than a list in the code.
+let runsTickets = new Set<string>();
+let roleLabels: Record<string, string> = {};
+export function configureRoles(roles: StaffRole[]) {
+  runsTickets = new Set(roles.filter((r) => r.runs_tickets).map((r) => r.key));
+  roleLabels = Object.fromEntries(roles.map((r) => [r.key, r.label]));
+}
+/** True for roles that create, assign and close tickets. */
+export const isManaging = (role: Role | undefined) => !!role && runsTickets.has(role);
+export const roleLabel = (role: Role) => roleLabels[role] ?? role;
 export const isFinished = (t: Ticket) => FINISHED.includes(t.status);
 
 /** Today's date (YYYY-MM-DD) in The Gambia, whatever the device clock zone. */
