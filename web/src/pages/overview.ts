@@ -1,11 +1,13 @@
 import { h } from '../dom';
-import { STAGES, byUrgency, formatDateTime, isFinished, isManaging, isOverdue, stageOf, emptyFilter } from '../domain';
+import { STAGES, byUrgency, formatDateTime, isFinished, isOverdue, stageOf, emptyFilter } from '../domain';
 import type { Ctx } from '../app';
 import { ticketTable } from './components';
 
 export function overviewPage(ctx: Ctx) {
   const { snap, day } = ctx;
-  const mine = isManaging(snap.me.role) ? snap.tickets : snap.tickets.filter((t) => t.assignee_id === snap.me.id);
+  // Technicians see their own work; every other role sees every ticket.
+  const ownOnly = snap.me.role === 'technician';
+  const mine = ownOnly ? snap.tickets.filter((t) => t.assignee_id === snap.me.id) : snap.tickets;
   const counts = STAGES.map((s) => ({ ...s, n: mine.filter((t) => stageOf(t.status) === s.key).length }));
   const total = mine.length;
 
@@ -16,7 +18,7 @@ export function overviewPage(ctx: Ctx) {
 
   // The pipeline: one bar, each stage as wide as its share of tickets.
   const strip = h('section', { class: 'pipeline', 'aria-labelledby': 'pipe-h' },
-    h('h2', { id: 'pipe-h' }, isManaging(snap.me.role) ? 'Where every request stands' : 'Where your requests stand'),
+    h('h2', { id: 'pipe-h' }, ownOnly ? 'Where your requests stand' : 'Where every request stands'),
     total
       ? h('div', { class: 'pipe-bar' }, counts.filter((c) => c.n).map((c) =>
           h('button', { type: 'button', class: `pipe-seg s-${c.key}`, style: `flex-grow:${c.n}`, on: { click: () => showStage(c.key) },

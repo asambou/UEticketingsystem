@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  CatalogueItem, DirectoryEntry, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, Ticket, TicketEvent,
+  CatalogueItem, DirectoryEntry, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
 interface DbError { message?: string; code?: string; details?: string }
@@ -59,7 +59,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     async load(): Promise<Snapshot> {
       const uid = await userId();
       if (!uid) throw new NotMemberError();
-      const [profiles, tickets, events, materials, refs, catalogue, directory] = await Promise.all([
+      const [profiles, tickets, events, materials, refs, catalogue, directory, roles] = await Promise.all([
         sb.from('profiles').select('id,name,role,active').order('name'),
         sb.from('tickets').select('*').order('created_at', { ascending: false, nullsFirst: false }),
         // Insertion order is the true order; imported entries may have no time.
@@ -68,8 +68,9 @@ export function liveBackend(url: string, publishableKey: string): Backend {
         sb.from('ref_values').select('list_key,value,sort,selectable').order('list_key').order('sort'),
         sb.from('material_catalogue').select('name,unit').eq('active', true).order('sort'),
         sb.from('staff_directory').select('email,name,source_role,source_active,notes').order('name'),
+        sb.from('staff_roles').select('key,label,sort,runs_tickets,invoice_eligible').order('sort'),
       ]);
-      for (const r of [profiles, tickets, events, materials, refs, catalogue, directory]) fail(r.error);
+      for (const r of [profiles, tickets, events, materials, refs, catalogue, directory, roles]) fail(r.error);
       const all = profiles.data as Profile[];
       const me = all.find((p) => p.id === uid && p.active);
       if (!me) throw new NotMemberError();
@@ -78,7 +79,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
         (lists[r.list_key] ??= []).push({ value: r.value, selectable: r.selectable });
       }
       return {
-        me, profiles: all, lists,
+        me, profiles: all, lists, roles: roles.data as StaffRole[],
         tickets: tickets.data as Ticket[],
         events: events.data as TicketEvent[],
         materials: (materials.data as MaterialUse[]).map((m) => ({ ...m, qty: Number(m.qty) })),

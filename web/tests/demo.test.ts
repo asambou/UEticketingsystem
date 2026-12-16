@@ -18,7 +18,7 @@ describe('demo backend applies the database rules', () => {
   let b: ReturnType<typeof demoBackend>;
   beforeEach(() => { b = demoBackend(new MemoryStorage()); });
 
-  it('lets a dispatcher create and assign; numbers follow the server format', async () => {
+  it('lets an operations officer create and assign; numbers follow the server format', async () => {
     const t = await b.createTicket('new-1', newTicket);
     expect(t.status).toBe('Assigned');
     expect(t.number).toMatch(/^UE-TKT-\d{6}-\d{6}$/);
@@ -31,7 +31,7 @@ describe('demo backend applies the database rules', () => {
     b.switchUser('demo-tech-b');
     await expect(b.updateTicket(t.id, t.version, { status: 'In Progress' })).rejects.toThrow(/assigned technician/);
     await expect(b.addMaterial(t.id, 'Fuse', 1)).rejects.toThrow(/assigned technician/);
-    await expect(b.createTicket('new-2', newTicket)).rejects.toThrow(/managers and dispatchers/);
+    await expect(b.createTicket('new-2', newTicket)).rejects.toThrow(/cannot create tickets/);
     b.switchUser('demo-tech-a');
     const n = await b.updateTicket(t.id, t.version, { status: 'In Progress' });
     expect(n.version).toBe(t.version + 1);
@@ -73,7 +73,7 @@ describe('demo backend applies the database rules', () => {
     expect(n.status).toBe('Escalated');
     expect(n.due).toBe('2030-02-01');
     b.switchUser('demo-tech-a');
-    await expect(b.recordCustomer(t.id, n.version, u)).rejects.toThrow(/dispatchers, managers/);
+    await expect(b.recordCustomer(t.id, n.version, u)).rejects.toThrow(/cannot record customer updates/);
   });
 
   it('only accepts catalogue materials with a positive quantity', async () => {

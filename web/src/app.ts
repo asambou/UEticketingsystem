@@ -1,7 +1,7 @@
 import { h, clear, field, formValues } from './dom';
 import type { Backend } from './backend/backend';
 import { ConflictError, NotMemberError } from './backend/backend';
-import { emptyFilter, initials, isFinished, isManaging, today, type Filter } from './domain';
+import { configureRoles, emptyFilter, initials, isFinished, isManaging, roleLabel, today, type Filter } from './domain';
 import type { Profile, Snapshot } from './types';
 import { PAGES, type PageKey } from './pages/registry';
 import { openTicketDialog, openNewTicketDialog } from './pages/ticket-dialog';
@@ -30,7 +30,7 @@ export interface Ctx {
 const NAV: { key: PageKey; label: string; when?: (me: Profile) => boolean }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'tickets', label: 'Tickets' },
-  { key: 'tech', label: 'Site work' },
+  { key: 'tech', label: 'Site work', when: (me) => isManaging(me.role) || me.role === 'technician' },
   { key: 'manager', label: 'Customer updates', when: (me) => isManaging(me.role) },
   { key: 'report', label: 'Ticket report' },
   { key: 'workload', label: 'Team workload' },
@@ -40,7 +40,6 @@ const NAV: { key: PageKey; label: string; when?: (me: Profile) => boolean }[] = 
   { key: 'access', label: 'Team access', when: (me) => me.role === 'admin' },
 ];
 
-const ROLE_LABEL: Record<string, string> = { admin: 'Administrator', manager: 'Manager', dispatcher: 'Dispatcher', technician: 'Technician' };
 
 export function startApp(root: HTMLElement, backend: Backend, opts: { demo: DemoControls | null; authType: string | null; authError: string | null }) {
   let snap: Snapshot | null = null;
@@ -85,6 +84,7 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
 
   async function refresh() {
     snap = await backend.load();
+    configureRoles(snap.roles);
     render();
   }
 
@@ -105,7 +105,7 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
           n.label, n.key === 'tickets' ? h('span', { class: 'count', 'aria-label': `${active} open` }, String(active)) : null)));
     const demoSwitch = opts.demo
       ? field('Viewing as', h('select', { on: { change: (e: Event) => opts.demo!.switchUser((e.target as HTMLSelectElement).value) } },
-          opts.demo.users().map((u) => h('option', { value: u.id, selected: u.id === me.id }, `${u.name} (${ROLE_LABEL[u.role]})`))))
+          opts.demo.users().map((u) => h('option', { value: u.id, selected: u.id === me.id }, `${u.name} (${roleLabel(u.role)})`))))
       : null;
     clear(root,
       h('a', { class: 'skip', href: '#page' }, 'Skip to content'),
@@ -116,7 +116,7 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
         nav,
         h('div', { class: 'who' },
           h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(me.name)),
-          h('span', null, h('strong', null, me.name), h('span', null, ROLE_LABEL[me.role] ?? me.role)),
+          h('span', null, h('strong', null, me.name), h('span', null, roleLabel(me.role))),
           opts.demo ? null : h('button', { class: 'ghost', type: 'button', on: { click: signOut } }, 'Sign out'))),
       h('div', { class: 'main' },
         h('header', { class: 'top' },
@@ -146,6 +146,7 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
   async function enter() {
     try {
       snap = await backend.load();
+      configureRoles(snap.roles);
     } catch (e) {
       if (e instanceof NotMemberError && backend.mode === 'live') {
         await backend.signOut();

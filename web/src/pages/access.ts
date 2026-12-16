@@ -1,10 +1,8 @@
 import { h, append, clear, field, options, formValues } from '../dom';
-import { formatDateTime } from '../domain';
+import { formatDateTime, roleLabel } from '../domain';
 import type { Ctx } from '../app';
 import type { Member, QueueEntry, Release, Role } from '../types';
 
-const ROLES: Role[] = ['technician', 'dispatcher', 'manager', 'admin'];
-const ROLE_LABELS: Record<string, string> = { technician: 'Technician', dispatcher: 'Dispatcher', manager: 'Manager', admin: 'Administrator' };
 
 function modal(title: string, ...body: Node[]) {
   const dlg = h('dialog', { class: 'small-dialog', 'aria-label': title });
@@ -16,6 +14,9 @@ function modal(title: string, ...body: Node[]) {
 }
 
 export function accessPage(ctx: Ctx) {
+  // Roles come from the staff_roles table, in its order.
+  const ROLES: Role[] = ctx.snap.roles.map((r) => r.key);
+  const ROLE_LABELS: Record<string, string> = Object.fromEntries(ctx.snap.roles.map((r) => [r.key, roleLabel(r.key)]));
   const admin = ctx.backend.admin;
   if (!admin) return h('section', { class: 'panel' }, h('h2', null, 'Not available in the demo'),
     h('p', null, 'In the staff workspace, administrators invite colleagues by email, choose their role and switch access off when someone leaves.'));
@@ -162,7 +163,7 @@ export function accessPage(ctx: Ctx) {
     field('Full name', h('input', { name: 'name', required: true, maxlength: 120 })),
     field('Work email', h('input', { name: 'email', type: 'email', required: true, maxlength: 254 })),
     field('Role', h('select', { name: 'role' }, options(ROLES, 'technician', undefined, ROLE_LABELS)),
-      'Technicians update their own jobs. Dispatchers and managers run all tickets. Administrators also manage access.'),
+      'Administrators, managers, operations officers and sales run tickets. Sales executives and finance can view them. Technicians update their own. Only administrators manage access.'),
     h('div', { class: 'row wide' }, h('button', { class: 'primary', type: 'submit' }, 'Add to invitations')));
 
   void ctx.run(queueBox, loadQueue);

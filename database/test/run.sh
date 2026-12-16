@@ -22,9 +22,6 @@ for m in database/migrations/00[2-4]_*.sql; do run "$m"; done
 for t in database/test/v1/*.sql database/test/energy_access.sql; do run "$t"; done
 run database/test/fixture_v1.sql
 run database/migrations/005_ticket_model_v2.sql
-for m in database/migrations/*.sql; do
-  case "$m" in */00[2-5]_*) ;; *) run "$m" ;; esac
-done
 for t in database/test/v2/*.sql database/test/energy_access.sql; do run "$t"; done
 # Rollback: real v2 work, roll back, prove v1 is whole again, then re-apply 005.
 run database/test/rollback/00_v2_activity.sql
@@ -34,6 +31,13 @@ for t in database/test/v1/*.sql database/test/energy_access.sql; do run "$t"; do
 run database/migrations/005_ticket_model_v2.sql
 run database/test/v2/20_permissions.sql
 echo " PASS: migration 005 applies again after a rollback."
+# Migration 006 (staff roles) on top of v2.
+run database/test/v3/00_queue_fixture.sql
+run database/migrations/006_staff_roles.sql
+for t in database/test/v3/*_roles.sql database/test/v2/20_permissions.sql database/test/energy_access.sql; do run "$t"; done
+for m in database/migrations/*.sql; do
+  case "$m" in */00[2-6]_*) ;; *) run "$m" ;; esac
+done
 echo "== abort check"
 bash database/test/abort_check.sh "${DB}_abort"
 echo "ALL SQL TESTS PASSED"
