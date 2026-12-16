@@ -2,3 +2,9 @@ _site/
 .env
 .env.*
 *.zip
+
+# Private customer data: never commit
+*.xlsx
+import_invoices*.sql
+report.json
+private/

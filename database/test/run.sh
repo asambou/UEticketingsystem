@@ -37,8 +37,11 @@ run database/migrations/006_staff_roles.sql
 for t in database/test/v3/*_roles.sql database/test/v2/20_permissions.sql database/test/energy_access.sql; do run "$t"; done
 run database/migrations/007_finance_runs_tickets.sql
 run database/test/v3/20_finance.sql
+run database/test/v4/00_invoice_people.sql
+run database/migrations/008_invoicing.sql
+run database/test/v4/10_invoicing.sql
 for m in database/migrations/*.sql; do
-  case "$m" in */00[2-7]_*) ;; *) run "$m" ;; esac
+  case "$m" in */00[2-8]_*) ;; *) run "$m" ;; esac
 done
 echo "== abort check"
 bash database/test/abort_check.sh "${DB}_abort"
