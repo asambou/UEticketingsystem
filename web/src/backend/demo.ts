@@ -3,11 +3,12 @@
 // real desk (tests/demo.test.ts checks the main rules).
 import type { Backend } from './backend';
 import { ConflictError } from './backend';
+import { demoInvoicing, seedInvoices, type DemoInvoiceState } from './demo-invoicing';
 import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
 import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
 import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent } from '../types';
 
-const KEY = 'ug-service-desk-demo-v3';
+const KEY = 'ug-service-desk-demo-v5';
 
 interface DemoState {
   meId: string;
@@ -16,10 +17,12 @@ interface DemoState {
   events: TicketEvent[];
   materials: MaterialUse[];
   seq: { ticket: number; event: number; material: number };
+  invoicing: DemoInvoiceState;
 }
 
 const PROFILES: Profile[] = [
   { id: 'demo-ops', name: 'Demo Operations Officer', role: 'operations_officer', active: true },
+  { id: 'demo-sales', name: 'Demo Sales', role: 'sales', active: true },
   { id: 'demo-finance', name: 'Demo Finance', role: 'finance', active: true },
   { id: 'demo-tech-a', name: 'Demo Technician A', role: 'technician', active: true },
   { id: 'demo-tech-b', name: 'Demo Technician B', role: 'technician', active: true },
@@ -40,7 +43,7 @@ export function seedDemo(day = today()): DemoState {
   ];
   const now = Date.now();
   const yymmdd = day.replaceAll('-', '').slice(2);
-  const state: DemoState = { meId: 'demo-ops', profiles: PROFILES, tickets: [], events: [], materials: [], seq: { ticket: 0, event: 0, material: 0 } };
+  const state: DemoState = { meId: 'demo-ops', profiles: PROFILES, tickets: [], events: [], materials: [], seq: { ticket: 0, event: 0, material: 0 }, invoicing: seedInvoices(day) };
   rows.forEach(([title, customer, location, category, priority, status, assignee, dueOffset], i) => {
     const created = new Date(now - (i + 2) * 86_400_000).toISOString();
     const id = `demo-ticket-${i + 1}`;
@@ -55,6 +58,10 @@ export function seedDemo(day = today()): DemoState {
       created_at: created, created_by: 'demo-ops', updated_at: created, version: 1, legacy_source: null,
     });
     state.events.push({ id: ++state.seq.event, ticket_id: id, at: created, actor_id: 'demo-ops', actor_name: 'Demo Operations Officer', kind: 'created', update_type: 'Internal Follow-up', note: 'Ticket created.', changes: {}, detail: {} });
+    if (done) {
+      const tech = PROFILES.find((p) => p.id === assignee)!;
+      state.events.push({ id: ++state.seq.event, ticket_id: id, at: new Date(now - (i + 1) * 86_400_000).toISOString(), actor_id: tech.id, actor_name: tech.name, kind: 'technical', update_type: 'Internal Follow-up', note: 'Technical activity: Repair - Completed', changes: { status: ['In Progress', status === 'Closed' ? 'Resolved - Pending Confirmation' : status] }, detail: { activity: 'Repair', completion: 'Completed', action: 'Work completed and tested.' } });
+    }
     if (i === 0) {
       state.events.push({ id: ++state.seq.event, ticket_id: id, at: new Date(now - 3_600_000).toISOString(), actor_id: 'demo-tech-a', actor_name: 'Demo Technician A', kind: 'technical', update_type: 'Internal Follow-up', note: 'Technical activity: Troubleshooting - In Progress', changes: { status: ['Assigned', 'In Progress'] }, detail: { activity: 'Troubleshooting', completion: 'In Progress', action: 'Checked the inverter error log; trips when the borehole pump starts.', vehicle: 'Demo van 1' } });
     }
@@ -81,6 +88,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     if (!t) throw new Error('Ticket not found');
     return t;
   };
+  const invoicing = demoInvoicing(() => s.invoicing, me, () => DEMO_ROLES, () => s.profiles, changed);
   const nameOf = (id: string | null) => s.profiles.find((p) => p.id === id)?.name ?? null;
   const ref = (list: string, v: string, label: string) => {
     if (!listValues(DEMO_LISTS, list).includes(v)) throw new Error(`Invalid ${label}: ${v || 'empty'}`);
@@ -151,7 +159,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async requestPasswordReset() {},
     async setOwnPassword() {},
     async load(): Promise<Snapshot> {
-      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: DEMO_CATALOGUE, directory: [] });
+      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: DEMO_CATALOGUE, directory: [], invoicing: invoicing.data() });
     },
     async myMembership() { return { role: me().role, active: true }; },
 
@@ -224,6 +232,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
       changed();
     },
     subscribe(onChange) { listeners.add(onChange); return () => listeners.delete(onChange); },
+    invoicing: invoicing.api,
     admin: null,
     reset() { s = seedDemo(); changed(); },
     switchUser(id) { if (s.profiles.some((p) => p.id === id)) { s.meId = id; changed(); } },
