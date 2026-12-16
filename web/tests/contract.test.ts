@@ -70,11 +70,15 @@ describe('front end matches the database', () => {
     expect(NOT_SELECTABLE).toEqual({ channel: ['Not recorded'] });
   });
 
-  it('demo roles equal the staff_roles migration 006 seeds', () => {
+  it('demo roles equal staff_roles after the migrations', () => {
     const block = sql.slice(sql.indexOf('insert into public.staff_roles'), sql.indexOf('alter table public.staff_roles'));
     const seeded = [...block.matchAll(/\('(\w+)', '([^']+)', (\d+), (true|false), (true|false)\)/g)]
       .map((m) => ({ key: m[1], label: m[2], sort: Number(m[3]), runs_tickets: m[4] === 'true', invoice_eligible: m[5] === 'true' }));
     expect(seeded.length).toBe(7);
+    // Later migrations may flip a flag (007: finance runs tickets).
+    for (const m of sql.matchAll(/update public\.staff_roles set runs_tickets = (true|false) where key = '(\w+)'/g)) {
+      seeded.find((r) => r.key === m[2])!.runs_tickets = m[1] === 'true';
+    }
     expect(seeded).toEqual(DEMO_ROLES);
   });
 

@@ -144,8 +144,7 @@ The v1 root files (`index.html`, `demo.html`, `app.js`, `lists.js`, `styles.css`
 
 Roles live in `public.staff_roles`: administrator, manager, operations officer, sales, sales executive, finance and technician. The dispatcher role is removed. Every role check reads that table, in the database functions, the invitation edge function and the front end, so adding or changing a role is one row.
 
-- Run tickets (create, assign, close): administrator, manager, operations officer, sales, sales executive.
-- View tickets only: finance.
+- Run tickets (create, assign, close): administrator, manager, operations officer, sales, sales executive, finance (finance since migration 007).
 - Update their own tickets: technician.
 - Manage access: administrator.
 - `invoice_eligible` marks the roles that may later be given invoice access.

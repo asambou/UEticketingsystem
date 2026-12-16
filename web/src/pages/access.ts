@@ -163,7 +163,7 @@ export function accessPage(ctx: Ctx) {
     field('Full name', h('input', { name: 'name', required: true, maxlength: 120 })),
     field('Work email', h('input', { name: 'email', type: 'email', required: true, maxlength: 254 })),
     field('Role', h('select', { name: 'role' }, options(ROLES, 'technician', undefined, ROLE_LABELS)),
-      'Administrators, managers, operations officers, sales and sales executives run tickets. Finance can view them. Technicians update their own. Only administrators manage access.'),
+      'All office roles run tickets. Technicians update the tickets assigned to them. Only administrators manage access.'),
     h('div', { class: 'row wide' }, h('button', { class: 'primary', type: 'submit' }, 'Add to invitations')));
 
   void ctx.run(queueBox, loadQueue);

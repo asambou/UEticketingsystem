@@ -44,14 +44,13 @@ describe('app on the demo backend', () => {
     expect(text()).toContain('created');
   });
 
-  it('lets finance view tickets without running them', async () => {
+  it('lets finance run tickets like the other office roles', async () => {
     backend.switchUser('demo-finance');
     await tick(500);
     expect(document.querySelector('.who')?.textContent).toContain('Finance');
-    expect(document.querySelector('.top-actions button.primary')).toBeNull();
+    expect(document.querySelector('.top-actions button.primary')?.textContent).toBe('New ticket');
     const nav = [...document.querySelectorAll('.rail nav a')].map((a) => a.textContent).join('|');
-    expect(nav).not.toContain('Customer updates');
-    expect(nav).not.toContain('Site work');
+    expect(nav).toContain('Customer updates');
     expect(document.querySelectorAll('.pipe-seg').length).toBeGreaterThan(3);
   });
 
