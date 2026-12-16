@@ -110,6 +110,8 @@ export interface Snapshot {
   roles: StaffRole[];
   catalogue: CatalogueItem[];
   directory: DirectoryEntry[];
+  /** Invoicing data, or null when the signed-in person has no invoicing access. */
+  invoicing: InvoiceData | null;
 }
 
 export interface NewTicket {
@@ -179,3 +181,93 @@ export interface Release {
   approved: boolean;
   approval_reference: string;
 }
+
+// Invoicing (migration 008) ---------------------------------------------------
+export type InvoiceKind = 'proforma' | 'invoice' | 'receipt';
+export type InvoiceStatus = 'draft' | 'submitted' | 'returned' | 'approved' | 'converted' | 'paid' | 'cancelled' | 'issued';
+export type InvoiceLevel = 'none' | 'read' | 'write';
+export interface InvoiceRights { level: InvoiceLevel; approver: boolean; owner: boolean }
+export interface InvoiceCustomerInfo { code: string; name: string; address: string; phone: string; email: string; vat_no: string }
+export interface InvoiceCustomer extends InvoiceCustomerInfo { id: string }
+export interface InvoiceLineInput { item_code: string; description: string; quantity: number; unit_price: number }
+export interface InvoiceLine extends InvoiceLineInput { position: number; line_total: number }
+export interface InvoiceDocument {
+  id: string;
+  kind: InvoiceKind;
+  number: string;
+  legacy: boolean;
+  status: InvoiceStatus;
+  customer_id: string | null;
+  customer: InvoiceCustomerInfo;
+  title: string;
+  issue_date: string | null;
+  valid_until: string;
+  currency: string;
+  vat_rate: number;
+  discount_kind: 'none' | 'amount' | 'percent';
+  discount_value: number;
+  terms: string;
+  show_bank_details: boolean;
+  subtotal: number;
+  discount_amount: number;
+  vat_amount: number;
+  total: number;
+  paid_amount: number;
+  payment_method: string;
+  payment_reference: string;
+  payment_date: string | null;
+  source_id: string | null;
+  prepared_by: string | null;
+  prepared_by_name: string;
+  submitted_at: string | null;
+  approved_by: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  review_note: string;
+  created_at: string;
+  updated_at: string;
+  version: number;
+  legacy_source: { sheet?: string; heading?: string; excel?: [string, number][]; warnings?: string[] } | null;
+}
+export interface InvoiceEvent {
+  id: number;
+  document_id: string;
+  at: string;
+  actor_id: string | null;
+  actor_name: string;
+  action: string;
+  note: string;
+  detail: Record<string, unknown>;
+}
+export interface InvoiceSettings {
+  company: { name: string; address: string; phone: string };
+  default_vat: number;
+  bank_details: Record<string, string>;
+  footer: string;
+}
+export interface InvoiceData {
+  rights: InvoiceRights;
+  settings: InvoiceSettings;
+  stamp: string | null;
+  customers: InvoiceCustomer[];
+  documents: InvoiceDocument[];
+  /** Lines by document id, in position order. */
+  lines: Record<string, InvoiceLine[]>;
+  events: InvoiceEvent[];
+}
+/** What the editor sends. Either customer_id (an existing customer) or customer (a new one). */
+export interface InvoiceDraft {
+  kind?: 'proforma' | 'invoice';
+  customer_id?: string;
+  customer?: InvoiceCustomerInfo;
+  title: string;
+  issue_date: string;
+  valid_until: string;
+  currency: string;
+  vat_rate: number;
+  discount_kind: 'none' | 'amount' | 'percent';
+  discount_value: number;
+  terms: string;
+  show_bank_details: boolean;
+}
+export interface InvoicePerson { id: string; name: string; role: Role; eligible: boolean; level: InvoiceLevel; approver: boolean; owner: boolean }

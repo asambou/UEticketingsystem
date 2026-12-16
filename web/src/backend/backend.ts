@@ -1,10 +1,11 @@
 import type {
-  CustomerUpdate, Member, NewTicket, Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
+  CustomerUpdate, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoicePerson, InvoiceSettings, Member, NewTicket,
+  Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
-/** Raised when a ticket changed since it was loaded (database error 40001). */
+/** Raised when a ticket or document changed since it was loaded (database error 40001). */
 export class ConflictError extends Error {
-  constructor() { super('Someone else changed this ticket. It has been reloaded; check it and try again.'); }
+  constructor() { super('Someone else changed this record. It has been reloaded; check it and try again.'); }
 }
 /** Raised when the signed-in account has no active staff profile. */
 export class NotMemberError extends Error {
@@ -32,6 +33,21 @@ export interface Backend {
 
   /** Calls back when tickets, history or materials change anywhere. Returns an unsubscribe function. */
   subscribe(onChange: () => void): () => void;
+
+  invoicing: {
+    /** Creates (version null) or replaces a draft. Totals are calculated by the database. */
+    save(id: string, version: number | null, doc: InvoiceDraft, lines: InvoiceLineInput[]): Promise<InvoiceDocument>;
+    submit(id: string, version: number): Promise<InvoiceDocument>;
+    review(id: string, version: number, approve: boolean, note: string): Promise<InvoiceDocument>;
+    convert(id: string, version: number, newId: string): Promise<InvoiceDocument>;
+    pay(invoiceId: string, receiptId: string, amount: number, date: string, method: string, reference: string): Promise<InvoiceDocument>;
+    cancel(id: string, version: number, note: string): Promise<InvoiceDocument>;
+    /** Owner only. */
+    people(): Promise<InvoicePerson[]>;
+    setAccess(profileId: string, level: InvoiceLevel, approver: boolean): Promise<void>;
+    updateSettings(s: InvoiceSettings): Promise<void>;
+    setStamp(image: string | null): Promise<void>;
+  };
 
   admin: {
     members(): Promise<Member[]>;

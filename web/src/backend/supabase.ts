@@ -3,8 +3,17 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  CatalogueItem, DirectoryEntry, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
+  CatalogueItem, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoicePerson, InvoiceRights,
+  InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
+
+const DOC_NUMBERS = ['vat_rate', 'discount_value', 'subtotal', 'discount_amount', 'vat_amount', 'total', 'paid_amount'] as const;
+/** Numeric columns can arrive as strings; amounts are always numbers in the app. */
+export function toDocument(row: Record<string, unknown>): InvoiceDocument {
+  const d = { ...row } as Record<string, unknown>;
+  for (const k of DOC_NUMBERS) d[k] = Number(d[k] ?? 0);
+  return d as unknown as InvoiceDocument;
+}
 
 interface DbError { message?: string; code?: string; details?: string }
 
@@ -39,6 +48,48 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     return data;
   }
 
+  /** Reads every row: the API returns at most 1000 rows per request. */
+  async function all<T>(table: string, columns: string, order: string): Promise<T[]> {
+    const out: T[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from(table).select(columns).order(order).range(from, from + 999);
+      fail(error);
+      out.push(...(data as T[]));
+      if (!data || data.length < 1000) return out;
+    }
+  }
+
+  async function loadInvoicing(): Promise<InvoiceData | null> {
+    const r = await sb.rpc('my_invoice_rights', {});
+    // Before migration 008 the function does not exist: tickets keep working.
+    if (r.error?.code === 'PGRST202') return null;
+    fail(r.error);
+    const rights = r.data as InvoiceRights;
+    if (!rights || rights.level === 'none') return null;
+    const [settings, stamp, customers, documents, lines, events] = await Promise.all([
+      sb.from('invoice_settings').select('company,default_vat,bank_details,footer').maybeSingle(),
+      sb.from('invoice_stamp').select('image').maybeSingle(),
+      all<InvoiceCustomer>('invoice_customers', 'id,code,name,address,phone,email,vat_no', 'name'),
+      all<Record<string, unknown>>('invoice_documents', '*', 'created_at'),
+      all<InvoiceLine & { document_id: string }>('invoice_lines', 'document_id,position,item_code,description,quantity,unit_price,line_total', 'id'),
+      all<InvoiceEvent>('invoice_events', '*', 'id'),
+    ]);
+    fail(settings.error); fail(stamp.error);
+    const byDoc: Record<string, InvoiceLine[]> = {};
+    for (const l of lines) {
+      (byDoc[l.document_id] ??= []).push({ position: l.position, item_code: l.item_code, description: l.description,
+        quantity: Number(l.quantity), unit_price: Number(l.unit_price), line_total: Number(l.line_total) });
+    }
+    for (const k of Object.keys(byDoc)) byDoc[k].sort((a, b) => a.position - b.position);
+    const s = settings.data as InvoiceSettings;
+    return {
+      rights, settings: { ...s, default_vat: Number(s.default_vat) }, stamp: (stamp.data as { image: string } | null)?.image ?? null,
+      customers, documents: documents.map(toDocument), lines: byDoc, events,
+    };
+  }
+
+  const doc = async (fn: string, args: Record<string, unknown>) => toDocument(await rpc<Record<string, unknown>>(fn, args));
+
   return {
     mode: 'live',
     async hasSession() { return !!(await userId()); },
@@ -71,15 +122,16 @@ export function liveBackend(url: string, publishableKey: string): Backend {
         sb.from('staff_roles').select('key,label,sort,runs_tickets,invoice_eligible').order('sort'),
       ]);
       for (const r of [profiles, tickets, events, materials, refs, catalogue, directory, roles]) fail(r.error);
-      const all = profiles.data as Profile[];
-      const me = all.find((p) => p.id === uid && p.active);
+      const everyone = profiles.data as Profile[];
+      const me = everyone.find((p) => p.id === uid && p.active);
       if (!me) throw new NotMemberError();
       const lists: Lists = {};
       for (const r of refs.data as { list_key: string; value: string; selectable: boolean }[]) {
         (lists[r.list_key] ??= []).push({ value: r.value, selectable: r.selectable });
       }
       return {
-        me, profiles: all, lists, roles: roles.data as StaffRole[],
+        me, profiles: everyone, lists, roles: roles.data as StaffRole[],
+        invoicing: await loadInvoicing(),
         tickets: tickets.data as Ticket[],
         events: events.data as TicketEvent[],
         materials: (materials.data as MaterialUse[]).map((m) => ({ ...m, qty: Number(m.qty) })),
@@ -104,11 +156,25 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
     subscribe(onChange) {
       const channel = sb.channel('service-desk');
-      for (const table of ['tickets', 'ticket_events', 'ticket_materials']) {
+      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange());
       }
       channel.subscribe();
       return () => { void sb.removeChannel(channel); };
+    },
+
+    invoicing: {
+      save: (id, version, d, lines) => doc('save_invoice_document', { p_id: id, p_version: version, p_doc: d, p_lines: lines }),
+      submit: (id, version) => doc('submit_invoice_document', { p_id: id, p_version: version }),
+      review: (id, version, approve, note) => doc('review_invoice_document', { p_id: id, p_version: version, p_approve: approve, p_note: note }),
+      convert: (id, version, newId) => doc('convert_proforma_to_invoice', { p_id: id, p_version: version, p_new_id: newId }),
+      pay: (invoiceId, receiptId, amount, date, method, reference) => doc('record_invoice_payment', {
+        p_invoice_id: invoiceId, p_receipt_id: receiptId, p_amount: amount, p_date: date, p_method: method, p_reference: reference }),
+      cancel: (id, version, note) => doc('cancel_invoice_document', { p_id: id, p_version: version, p_note: note }),
+      people: () => rpc<InvoicePerson[]>('list_invoice_people', {}),
+      setAccess: async (profileId, level, approver) => { await rpc('set_invoice_access', { p_profile: profileId, p_level: level, p_approver: approver }); },
+      updateSettings: async (s) => { await rpc('update_invoice_settings', { p: s }); },
+      setStamp: async (image) => { await rpc('set_invoice_stamp', { p_image: image ?? '' }); },
     },
 
     admin: {

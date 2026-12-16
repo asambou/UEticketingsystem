@@ -341,6 +341,23 @@ def main():
              'from public.invoice_documents where legacy;')
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join(o) + '\n')
+    # The same statements in parts small enough to paste into the SQL Editor.
+    # Run them in order; each is its own transaction and safe to re-run.
+    head, body, tail = o[:4], o[4:-3], o[-3:]
+    parts, cur, size = [], [], 0
+    for stmt in body:
+        if size > 180_000 and stmt.startswith('insert into public.invoice_documents'):
+            parts.append(cur)
+            cur, size = [], 0
+        cur.append(stmt)
+        size += len(stmt)
+    parts.append(cur)
+    for i, part in enumerate(parts, 1):
+        last = i == len(parts)
+        text_out = head[:1] + ['-- Part %d of %d. Run the parts in order.' % (i, len(parts))] + head[2:] + part + (tail if last else ['commit;'])
+        with open(out.replace('.sql', '-part%d.sql' % i), 'w', encoding='utf-8') as f:
+            f.write('\n'.join(text_out) + '\n')
+    print('parts:', len(parts))
     summary = {'documents': len(docs), 'customers': len(customers), 'skipped': [r for r in report if r.get('skipped')],
                'next_numbers': {'SLI': max(sli, default=0) + 1, 'RCT': max(rct, default=0) + 1},
                'kinds': {k: sum(1 for d in docs if d['kind'] == k) for k in ('proforma', 'invoice', 'receipt')},

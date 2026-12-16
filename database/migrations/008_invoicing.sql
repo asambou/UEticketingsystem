@@ -473,6 +473,32 @@ begin
   values (auth.uid(), p_profile, 'invoice_access', jsonb_build_object('level', p_level, 'approver', p_approver));
 end $$;
 
+-- Letterhead, default VAT, bank details per currency, and the stamp image.
+create function public.update_invoice_settings(p jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is distinct from (select owner_id from public.invoice_settings) then raise exception 'Only the invoicing owner changes settings' using errcode = '42501'; end if;
+  if jsonb_typeof(p->'company') <> 'object' or length(btrim(coalesce(p->'company'->>'name', ''))) = 0 then raise exception 'The company name is required'; end if;
+  if jsonb_typeof(coalesce(p->'bank_details', '{}')) <> 'object' then raise exception 'Invalid bank details'; end if;
+  update public.invoice_settings set
+    company = jsonb_build_object('name', btrim(p->'company'->>'name'), 'address', coalesce(p->'company'->>'address', ''), 'phone', coalesce(p->'company'->>'phone', '')),
+    default_vat = coalesce(nullif(p->>'default_vat', '')::numeric, default_vat),
+    bank_details = coalesce(p->'bank_details', '{}'),
+    footer = coalesce(p->>'footer', footer);
+  insert into public.energy_access_audit(actor, subject, action, detail) values (auth.uid(), null, 'invoice_settings', '{}');
+end $$;
+create function public.set_invoice_stamp(p_image text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is distinct from (select owner_id from public.invoice_settings) then raise exception 'Only the invoicing owner changes the stamp' using errcode = '42501'; end if;
+  if p_image is null or p_image = '' then delete from public.invoice_stamp;
+  else
+    if p_image !~ '^data:image/(png|jpeg);base64,' or length(p_image) > 700000 then raise exception 'Use a PNG or JPEG image under 500 KB'; end if;
+    insert into public.invoice_stamp(id, image) values (true, p_image) on conflict (id) do update set image = excluded.image;
+  end if;
+  insert into public.energy_access_audit(actor, subject, action, detail) values (auth.uid(), null, 'invoice_stamp', jsonb_build_object('removed', p_image is null or p_image = ''));
+end $$;
+
 -- Grants -------------------------------------------------------------------------
 revoke all on function public.invoice_level(uuid), public.invoice_can_approve(uuid), public.my_invoice_rights(),
   public._inv_actor(text), public._inv_event(uuid, public.profiles, text, text, jsonb), public._inv_next_number(text, date),
@@ -480,12 +506,14 @@ revoke all on function public.invoice_level(uuid), public.invoice_can_approve(uu
   public.save_invoice_document(uuid, integer, jsonb, jsonb), public.submit_invoice_document(uuid, integer),
   public.review_invoice_document(uuid, integer, boolean, text), public.convert_proforma_to_invoice(uuid, integer, uuid),
   public.record_invoice_payment(uuid, uuid, numeric, date, text, text), public.cancel_invoice_document(uuid, integer, text),
-  public.list_invoice_people(), public.set_invoice_access(uuid, text, boolean)
+  public.list_invoice_people(), public.set_invoice_access(uuid, text, boolean),
+  public.update_invoice_settings(jsonb), public.set_invoice_stamp(text)
   from public, anon, authenticated;
 grant execute on function public.my_invoice_rights(), public.save_invoice_document(uuid, integer, jsonb, jsonb),
   public.submit_invoice_document(uuid, integer), public.review_invoice_document(uuid, integer, boolean, text),
   public.convert_proforma_to_invoice(uuid, integer, uuid), public.record_invoice_payment(uuid, uuid, numeric, date, text, text),
-  public.cancel_invoice_document(uuid, integer, text), public.list_invoice_people(), public.set_invoice_access(uuid, text, boolean)
+  public.cancel_invoice_document(uuid, integer, text), public.list_invoice_people(), public.set_invoice_access(uuid, text, boolean),
+  public.update_invoice_settings(jsonb), public.set_invoice_stamp(text)
   to authenticated;
 -- RLS policies call invoice_level() as the reading user.
 grant execute on function public.invoice_level(uuid) to authenticated;

@@ -5,6 +5,7 @@ import { configureRoles, emptyFilter, initials, isFinished, isManaging, roleLabe
 import type { Profile, Snapshot } from './types';
 import { PAGES, type PageKey } from './pages/registry';
 import { openTicketDialog, openNewTicketDialog } from './pages/ticket-dialog';
+import { waitingFor } from './invoicing';
 import markUrl from './assets/unique-group-mark.png';
 import logoUrl from './assets/unique-group-logo.png';
 
@@ -27,7 +28,7 @@ export interface Ctx {
   run(form: HTMLElement, task: () => Promise<void>): Promise<boolean>;
 }
 
-const NAV: { key: PageKey; label: string; when?: (me: Profile) => boolean }[] = [
+const NAV: { key: PageKey; label: string; group?: string; when?: (me: Profile, snap: Snapshot) => boolean }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'tickets', label: 'Tickets' },
   { key: 'tech', label: 'Site work', when: (me) => isManaging(me.role) || me.role === 'technician' },
@@ -38,6 +39,9 @@ const NAV: { key: PageKey; label: string; when?: (me: Profile) => boolean }[] = 
   { key: 'lists', label: 'Lists' },
   { key: 'exports', label: 'Reports and export' },
   { key: 'access', label: 'Team access', when: (me) => me.role === 'admin' },
+  { key: 'invoices', label: 'Invoices', group: 'Invoicing', when: (_me, s) => !!s.invoicing },
+  { key: 'approvals', label: 'Approvals', group: 'Invoicing', when: (_me, s) => !!s.invoicing?.rights.approver },
+  { key: 'invoice-settings', label: 'Invoice settings', group: 'Invoicing', when: (_me, s) => !!s.invoicing?.rights.owner },
 ];
 
 
@@ -99,10 +103,17 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
     const me = snap!.me;
     const def = PAGES[page];
     const active = snap!.tickets.filter((t) => !isFinished(t)).length;
+    const waiting = snap!.invoicing ? waitingFor(snap!.invoicing, me.id).approvals.length : 0;
+    const counts: Partial<Record<PageKey, [number, string]>> = { tickets: [active, 'open'], approvals: [waiting, 'waiting'] };
+    let group = '';
     const nav = h('nav', { 'aria-label': 'Main' },
-      NAV.filter((n) => !n.when || n.when(me)).map((n) =>
-        h('a', { href: '#' + n.key, class: n.key === page ? 'current' : '', 'aria-current': n.key === page ? 'page' : null },
-          n.label, n.key === 'tickets' ? h('span', { class: 'count', 'aria-label': `${active} open` }, String(active)) : null)));
+      NAV.filter((n) => !n.when || n.when(me, snap!)).map((n) => {
+        const heading = n.group && n.group !== group ? h('p', { class: 'nav-group' }, n.group) : null;
+        group = n.group ?? group;
+        const c = counts[n.key];
+        return [heading, h('a', { href: '#' + n.key, class: n.key === page ? 'current' : '', 'aria-current': n.key === page ? 'page' : null },
+          n.label, c && c[0] ? h('span', { class: 'count', 'aria-label': `${c[0]} ${c[1]}` }, String(c[0])) : null)];
+      }));
     const demoSwitch = opts.demo
       ? field('Viewing as', h('select', { on: { change: (e: Event) => opts.demo!.switchUser((e.target as HTMLSelectElement).value) } },
           opts.demo.users().map((u) => h('option', { value: u.id, selected: u.id === me.id }, `${u.name} (${roleLabel(u.role)})`))))
@@ -132,7 +143,7 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
     if (!snap) return;
     const page = route();
     const def = PAGES[page];
-    if (def.allowed && !def.allowed(snap.me)) { location.hash = 'overview'; return; }
+    if (def.allowed && !def.allowed(snap.me, snap)) { location.hash = 'overview'; return; }
     shell(page, def.render(ctx()));
     // Keep an open ticket in step with the latest data.
     document.dispatchEvent(new CustomEvent('desk:data', { detail: ctx() }));

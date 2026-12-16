@@ -1,16 +1,18 @@
 import type { Ctx } from '../app';
 import { isManaging } from '../domain';
-import type { Profile } from '../types';
+import type { Profile, Snapshot } from '../types';
 import { overviewPage } from './overview';
 import { ticketsPage } from './tickets';
 import { techPage, managerPage } from './work';
 import { reportPage } from './report';
 import { workloadPage, cataloguePage, listsPage, exportsPage } from './reference-pages';
 import { accessPage } from './access';
+import { approvalsPage, invoicesPage, invoiceSettingsPage } from './invoices';
 
-export type PageKey = 'overview' | 'tickets' | 'tech' | 'manager' | 'report' | 'workload' | 'catalogue' | 'lists' | 'exports' | 'access';
+export type PageKey = 'overview' | 'tickets' | 'tech' | 'manager' | 'report' | 'workload' | 'catalogue' | 'lists' | 'exports' | 'access'
+  | 'invoices' | 'approvals' | 'invoice-settings';
 
-export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: Ctx): HTMLElement; allowed?(me: Profile): boolean }> = {
+export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: Ctx): HTMLElement; allowed?(me: Profile, snap: Snapshot): boolean }> = {
   overview: { title: 'Overview', render: overviewPage },
   tickets: { title: 'Tickets', lede: 'Every request, most urgent first.', render: ticketsPage },
   tech: { title: 'Site work', lede: 'Record what was done on site, the time spent and the outcome.', render: techPage },
@@ -21,4 +23,7 @@ export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: 
   lists: { title: 'Lists', lede: 'The choices offered in forms, and the original workbook directory.', render: listsPage },
   exports: { title: 'Reports and export', render: exportsPage },
   access: { title: 'Team access', lede: 'Who can sign in, and what they can do.', render: accessPage, allowed: (me) => me.role === 'admin' },
+  invoices: { title: 'Invoices', lede: 'Proforma invoices, invoices and receipts, newest first.', render: invoicesPage, allowed: (_me, s) => !!s.invoicing },
+  approvals: { title: 'Approvals', lede: 'Documents waiting to be checked and stamped.', render: approvalsPage, allowed: (_me, s) => !!s.invoicing?.rights.approver },
+  'invoice-settings': { title: 'Invoice settings', lede: 'Access, approvers, letterhead and stamp.', render: invoiceSettingsPage, allowed: (_me, s) => !!s.invoicing?.rights.owner },
 };

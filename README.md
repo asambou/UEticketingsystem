@@ -147,8 +147,31 @@ Roles live in `public.staff_roles`: administrator, manager, operations officer, 
 - Run tickets (create, assign, close): administrator, manager, operations officer, sales, sales executive, finance (finance since migration 007).
 - Update their own tickets: technician.
 - Manage access: administrator.
-- `invoice_eligible` marks the roles that may later be given invoice access.
+- `invoice_eligible` marks the roles the invoicing owner may give invoice access (every role except technician).
 
 Apply order: run `006_staff_roles.sql` in the SQL Editor, then redeploy the `energy-members` Edge Function so invitations accept the new roles. The migration maps the two queued dispatchers (Amina Yatim and Madina Savage) to sales, and stops without changing anything if any other profile or invitation holds a role it cannot map.
 
 `rollback_005.sql` applies only before 006. CI runs the 005 rollback round trip first, then applies 006 and its tests.
+
+## Invoicing (migration 008)
+
+Proforma invoices, invoices and receipts live in the same app, under Invoicing in the sidebar. The section appears only for people with invoicing access.
+
+- Owner: Abdoulie Sallah (asallah@uniquegroupe.com). Only he gives access (read, or read and write) to staff whose role is eligible, and chooses who else approves. He also sets the letterhead, the bank details printed per currency, and uploads the stamp.
+- Flow: draft, submit for approval, then an approver approves and stamps it or returns it with a reason. Nobody approves a document they prepared. An approved proforma converts to a draft invoice; payments on an approved invoice are drafted as receipts and count once an approver stamps them. The invoice is marked paid when approved receipts cover the total.
+- Totals are calculated by the database (line = quantity x price; discount as an amount or a percentage; VAT on the discounted amount). Nothing is deleted: cancelling keeps the document and its number.
+- Numbers: `SLI<year><nnn>` for proformas and invoices (one series, as in the workbook) and `RCT<year><nnn>` for receipts. New numbers skip any number already used.
+- The stamp image is stored in the database and readable only by people with invoicing access. It is never committed here.
+
+### Importing the workbook
+
+`database/import/invoices_from_workbook.py` reads the invoice workbook (one sheet per document) and writes SQL that loads it: customers, documents with their lines, and the numbering counter. Imported documents keep their workbook numbers and the totals as the workbook computed them, are marked as issued, and cannot be edited; they can be copied into a new draft. Anything the reader could not interpret cleanly is listed on the document.
+
+The output contains customer data. Write it outside this repository and never commit it (the workbook and generated files are in `.gitignore`).
+
+    python3 -I database/import/invoices_from_workbook.py WORKBOOK.xlsx /some/private/folder/import_invoices.sql /some/private/folder/report.json
+
+It also writes `import_invoices-part1.sql` and onwards, small enough to paste into the SQL Editor. Run them in order after migration 008. Every statement skips rows that already exist, so a part can be re-run.
+
+Apply order: `007_finance_runs_tickets.sql`, then `008_invoicing.sql` (it stops if Abdoulie has no staff profile), then the private import parts. The front end works before 008: without it the invoicing section stays hidden.
+

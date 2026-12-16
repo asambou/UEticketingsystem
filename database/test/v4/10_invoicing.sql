@@ -143,4 +143,20 @@ update public.profiles set role = 'sales' where id = '00000000-0000-4000-8000-00
 do $$ begin
   if (select count(*) from public.energy_access_audit where action = 'invoice_access') <> 4 then raise exception 'FAIL: access audit'; end if;
 end $$;
+-- Settings and stamp: owner only; the stamp is readable only with access.
+set role authenticated;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000a05');
+select pg_temp.refused($q$select public.set_invoice_stamp('data:image/png;base64,AAAA')$q$, 'Only the invoicing owner%');
+select pg_temp.as_user('00000000-0000-4000-8000-000000000a01');
+select pg_temp.refused($q$select public.set_invoice_stamp('javascript:alert(1)')$q$, 'Use a PNG or JPEG%');
+select public.set_invoice_stamp('data:image/png;base64,AAAA');
+select public.update_invoice_settings('{"company":{"name":"Unique Energy Company Ltd","address":"130 Kairaba Avenue","phone":"4498224"},"default_vat":"15","bank_details":{"USD":"Bank: Example"},"footer":"POWERING THE ENERGY OF THE FUTURE"}');
+select pg_temp.as_user('00000000-0000-4000-8000-000000000a03');
+do $$ begin if exists (select 1 from public.invoice_stamp) then raise exception 'FAIL: stamp visible without access'; end if; end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000a05');
+do $$ begin
+  if not exists (select 1 from public.invoice_stamp) then raise exception 'FAIL: approver cannot see the stamp'; end if;
+  if (select bank_details->>'USD' from public.invoice_settings) <> 'Bank: Example' then raise exception 'FAIL: settings'; end if;
+end $$;
+reset role;
 select 'PASS: invoicing access, approval, totals, conversion and payments.';
