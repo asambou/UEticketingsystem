@@ -292,6 +292,44 @@ dialog::backdrop { background: rgb(23 34 49 / 0.45); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
+/* Work progress ---------------------------------------------------------- */
+.progress { --done: #0b6fb8; --upd: #d08a1e; }
+.progress-head { align-items: flex-start; flex-wrap: wrap; }
+.period-label { margin: 4px 0 0; color: var(--ink-2); font-weight: 560; }
+.progress-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.segmented { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+.segmented .seg { border: 0; border-radius: 0; background: var(--surface); padding: 7px 12px; min-height: 36px; }
+.segmented .seg + .seg { border-left: 1px solid var(--line-2); }
+.segmented .seg[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+.progress-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.people-progress td:first-child strong { white-space: nowrap; }
+.trend { margin: 0; }
+.trend-totals { display: flex; gap: 22px; margin-bottom: 6px; }
+.trend-totals p { margin: 0; color: var(--ink-2); }
+.trend-totals strong { font-size: 1.6rem; font-stretch: 82%; color: var(--ink); margin-right: 2px; }
+.legend { list-style: none; display: flex; gap: 16px; padding: 0; margin: 0 0 10px; font-size: 0.84rem; color: var(--ink-2); }
+.legend li::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend .k-done::before { background: var(--done); }
+.legend .k-upd::before { background: var(--upd); }
+.cols { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 18px; max-width: 900px; }
+.col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; min-width: 0; }
+.col-pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--line-2); }
+.col-bar { position: relative; width: min(16px, 42%); min-height: 0; border-radius: 4px 4px 0 0; }
+.col-bar.done { background: var(--done); }
+.col-bar.upd { background: var(--upd); }
+.col-val { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.72rem; color: var(--ink-2); padding-bottom: 2px; font-variant-numeric: tabular-nums; }
+.col-label { font-size: 0.74rem; color: var(--ink-2); margin-top: 4px; white-space: nowrap; }
+.people-progress td { vertical-align: middle; }
+.meter { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.meter-fill { height: 10px; border-radius: 0 4px 4px 0; }
+.meter { max-width: 260px; }
+.meter-fill[style*="width:0%"] { display: none; }
+.meter-fill.done { background: var(--done); }
+.meter-fill.upd { background: var(--upd); }
+.meter-n { font-variant-numeric: tabular-nums; font-weight: 600; }
+td.late { color: var(--magenta); font-weight: 650; }
+@media print { .overview > :not(.progress) { display: none !important; } .progress .col-bar, .progress .meter-fill { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
 /* Invoicing ------------------------------------------------------------- */
 .nav-group { margin: 14px 10px 4px; font-size: 0.8rem; font-weight: 650; color: var(--ink-2); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }

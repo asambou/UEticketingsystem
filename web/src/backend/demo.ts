@@ -8,7 +8,7 @@ import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
 import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
 import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent } from '../types';
 
-const KEY = 'ug-service-desk-demo-v4';
+const KEY = 'ug-service-desk-demo-v5';
 
 interface DemoState {
   meId: string;
@@ -58,6 +58,10 @@ export function seedDemo(day = today()): DemoState {
       created_at: created, created_by: 'demo-ops', updated_at: created, version: 1, legacy_source: null,
     });
     state.events.push({ id: ++state.seq.event, ticket_id: id, at: created, actor_id: 'demo-ops', actor_name: 'Demo Operations Officer', kind: 'created', update_type: 'Internal Follow-up', note: 'Ticket created.', changes: {}, detail: {} });
+    if (done) {
+      const tech = PROFILES.find((p) => p.id === assignee)!;
+      state.events.push({ id: ++state.seq.event, ticket_id: id, at: new Date(now - (i + 1) * 86_400_000).toISOString(), actor_id: tech.id, actor_name: tech.name, kind: 'technical', update_type: 'Internal Follow-up', note: 'Technical activity: Repair - Completed', changes: { status: ['In Progress', status === 'Closed' ? 'Resolved - Pending Confirmation' : status] }, detail: { activity: 'Repair', completion: 'Completed', action: 'Work completed and tested.' } });
+    }
     if (i === 0) {
       state.events.push({ id: ++state.seq.event, ticket_id: id, at: new Date(now - 3_600_000).toISOString(), actor_id: 'demo-tech-a', actor_name: 'Demo Technician A', kind: 'technical', update_type: 'Internal Follow-up', note: 'Technical activity: Troubleshooting - In Progress', changes: { status: ['Assigned', 'In Progress'] }, detail: { activity: 'Troubleshooting', completion: 'In Progress', action: 'Checked the inverter error log; trips when the borehole pump starts.', vehicle: 'Demo van 1' } });
     }
