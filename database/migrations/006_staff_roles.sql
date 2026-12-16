@@ -7,7 +7,7 @@
 -- Roles after this migration: admin, manager, technician, sales,
 -- sales_executive, finance, operations_officer. The dispatcher role is
 -- removed. Who runs tickets (creates, assigns, closes): admin, manager, sales,
--- operations_officer. Sales executive and finance can view tickets only;
+-- sales_executive, operations_officer. Finance can view tickets only;
 -- technicians update their own. invoice_eligible marks who may later be
 -- granted invoice access.
 --
@@ -27,7 +27,7 @@ insert into public.staff_roles(key, label, sort, runs_tickets, invoice_eligible)
   ('manager', 'Manager', 2, true, true),
   ('operations_officer', 'Operations officer', 3, true, true),
   ('sales', 'Sales', 4, true, true),
-  ('sales_executive', 'Sales executive', 5, false, true),
+  ('sales_executive', 'Sales executive', 5, true, true),
   ('finance', 'Finance', 6, false, true),
   ('technician', 'Technician', 7, false, false);
 alter table public.staff_roles enable row level security;
@@ -40,8 +40,8 @@ alter table public.profiles drop constraint profiles_role_check;
 alter table public.energy_invitation_queue drop constraint energy_invitation_queue_role_check;
 
 -- Existing dispatcher entries. Decided by the owner: Amina Yatim and Madina
--- Savage become sales executives. Anything else stops the migration.
-update public.energy_invitation_queue set role = 'sales_executive', updated_at = now()
+-- Savage become sales. Anything else stops the migration.
+update public.energy_invitation_queue set role = 'sales', updated_at = now()
 where role = 'dispatcher' and email in ('ayaim@unique.gm', 'msavage@unique.gm');
 do $$ begin
   if exists (select 1 from public.profiles where role not in (select key from public.staff_roles)) then
