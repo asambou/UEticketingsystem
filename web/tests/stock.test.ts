@@ -106,3 +106,15 @@ describe('stock page', () => {
     expect(s.stock!.lots.filter((l) => l.product_id === rice.id).map((l) => l.qty_received)).toEqual([40, 25]);
   });
 });
+
+describe('store details', () => {
+  beforeEach(() => localStorage.clear());
+  it('saves who is in charge and the opening hours, with a checked email', async () => {
+    const b = demoBackend(localStorage);
+    b.switchUser('demo-ops');
+    await b.stock.saveStore('st-x', 'Branch two (demo)', true);
+    const st = await b.stock.saveStoreDetails('st-x', { location: 'Example Road', keeper_name: 'Store Keeper', keeper_email: ' Keeper@Example.TEST ', phone: '', hours: '24/7' });
+    expect([st.keeper_email, st.hours]).toEqual(['keeper@example.test', '24/7']);
+    await expect(b.stock.saveStoreDetails('st-x', { location: '', keeper_name: '', keeper_email: 'nope', phone: '', hours: '' })).rejects.toThrow(/email/);
+  });
+});

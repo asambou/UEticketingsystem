@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  AccessOverview, CatalogueItem, StockData, StockLot, StockMove, StockProduct, StockStore, StockWarning, SalesAccount, SalesAccountEvent, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
+  AccessOverview, CatalogueItem, StockData, StockLot, StockMove, StockProduct, StockStore, StockStoreDetails, StockWarning, SalesAccount, SalesAccountEvent, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
   InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
@@ -150,10 +150,16 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     return { level: rights.sales_report, lines: lines.data as { key: string; label: string }[], entries: entries.map(toEntry), accounts: accounts.map(toAccount), accountEvents };
   }
 
+  /** Stores, with their details once migration 019 has run. */
+  async function loadStores(): Promise<StockStore[]> {
+    try { return await all<StockStore>('stock_stores', 'id,name,is_main,active,location,keeper_name,keeper_email,phone,hours', 'name'); }
+    catch { return all<StockStore>('stock_stores', 'id,name,is_main,active', 'name'); }
+  }
+
   async function loadStock(rights: Rights): Promise<StockData | null> {
     if (!rights.stock || rights.stock === 'none') return null;
     const [stores, products, lots, moves, warnings] = await Promise.all([
-      all<StockStore>('stock_stores', 'id,name,is_main,active', 'name'),
+      loadStores(),
       all<Record<string, unknown>>('stock_products', 'id,name,unit,category,tracking,catalogue_name,reorder_level,active', 'name'),
       all<Record<string, unknown>>('stock_lots', 'id,code,product_id,qty_received,unit_cost,serial,supplier,received_at,received_by_name', 'code'),
       all<Record<string, unknown>>('stock_moves', 'id,lot_id,kind,qty,from_store,to_store,ticket_id,document_id,sales_entry_id,billed_document_id,returned_by_move,note,by_name,at', 'id'),
@@ -273,6 +279,8 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
     stock: {
       saveStore: (id, name, active) => rpc<StockStore>('save_stock_store', { p_id: id, p_name: name, p_active: active }),
+      saveStoreDetails: (id, d: StockStoreDetails) => rpc<StockStore>('save_stock_store_details', { p_id: id, p_location: d.location, p_keeper_name: d.keeper_name,
+        p_keeper_email: d.keeper_email, p_phone: d.phone, p_hours: d.hours }),
       saveProduct: (id, p) => rpc<StockProduct>('save_stock_product', { p_id: id, p_name: p.name, p_unit: p.unit, p_category: p.category, p_tracking: p.tracking,
         p_reorder_level: p.reorder_level, p_active: p.active }),
       receive: (product, store, qty, unitCost, serials, supplier, note) => rpc<StockLot[]>('receive_stock', { p_product: product, p_store: store, p_qty: qty,

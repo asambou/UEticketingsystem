@@ -6,7 +6,7 @@ import { formatDate, newId } from '../domain';
 import { money } from '../invoicing';
 import { MOVE_LABEL, lotLeft, lotWhere, stockLevels } from '../stock';
 import type { Ctx } from '../app';
-import type { StockData, StockLot, StockMove, StockProduct } from '../types';
+import type { StockData, StockLot, StockMove, StockProduct, StockStore } from '../types';
 
 let search = '';
 let idSearch = '';
@@ -216,8 +216,9 @@ export function stockSetupPage(ctx: Ctx) {
       h('div', { class: 'register-head' }, h('h2', null, 'Stores'),
         write ? h('button', { class: 'ghost', type: 'button', on: { click: () => storeDialog(ctx, null) } }, 'Add store') : null),
       h('ul', { class: 'plain-list' }, d.stores.map((s) => h('li', null,
-        write && !s.is_main ? h('button', { class: 'link', type: 'button', on: { click: () => storeDialog(ctx, s.id) } }, s.name) : s.name,
+        write ? h('button', { class: 'link', type: 'button', on: { click: () => storeDialog(ctx, s.id) } }, s.name) : h('strong', null, s.name),
         s.is_main ? h('span', { class: 'sub' }, 'Main store: stock taken out automatically comes from here first') : null,
+        storeFacts(s) ? h('span', { class: 'sub' }, storeFacts(s)) : null,
         !s.active ? h('span', { class: 'sub' }, 'Closed') : null)))),
     h('section', { class: 'panel' },
       h('div', { class: 'register-head' }, h('h2', null, 'Products'),
@@ -232,13 +233,26 @@ export function stockSetupPage(ctx: Ctx) {
           h('td', null, p.reorder_level ? fmtQty(p.reorder_level) : ''))))))));
 }
 
+/** One line about a store: who is in charge, how to reach them, where, when open. */
+function storeFacts(s: StockStore): string {
+  const who = [s.keeper_name, s.keeper_email, s.phone].filter(Boolean).join(', ');
+  return [who && `In charge: ${who}`, s.location, s.hours && `Open ${s.hours}`].filter(Boolean).join('. ');
+}
+
 function storeDialog(ctx: Ctx, id: string | null) {
   const s = id ? ctx.snap.stock!.stores.find((x) => x.id === id)! : null;
-  dialog(ctx, s ? `Store: ${s.name}` : 'Add a store', 'A store is a place stock is kept. A store can be closed once it is empty.', [
+  dialog(ctx, s ? `Store: ${s.name}` : 'Add a store', 'A store is a place stock is kept. A store can be closed once it is empty; the main store stays open.', [
     field('Name', h('input', { name: 'name', maxlength: 80, required: true, value: s?.name ?? '' }), undefined, true),
-    s ? field('Open', h('select', { name: 'active' }, options(['yes', 'no'], s.active ? 'yes' : 'no', undefined, { yes: 'Open', no: 'Closed' }))) : null,
+    field('Person in charge', h('input', { name: 'keeper_name', maxlength: 120, value: s?.keeper_name ?? '' })),
+    field('Their email', h('input', { name: 'keeper_email', type: 'email', maxlength: 200, value: s?.keeper_email ?? '' })),
+    field('Phone', h('input', { name: 'phone', maxlength: 40, value: s?.phone ?? '' })),
+    field('Opening hours', h('input', { name: 'hours', maxlength: 120, value: s?.hours ?? '', placeholder: 'For example 24/7, or Mon to Sat 8:00 to 18:00' })),
+    field('Location', h('input', { name: 'location', maxlength: 200, value: s?.location ?? '' }), undefined, true),
+    s && !s.is_main ? field('Open', h('select', { name: 'active' }, options(['yes', 'no'], s.active ? 'yes' : 'no', undefined, { yes: 'Open', no: 'Closed' }))) : null,
   ], s ? 'Save store' : 'Add store', async (f) => {
-    await ctx.backend.stock.saveStore(id ?? newId(), f.name, (f.active ?? 'yes') === 'yes');
+    const sid = id ?? newId();
+    await ctx.backend.stock.saveStore(sid, f.name, (f.active ?? 'yes') === 'yes');
+    await ctx.backend.stock.saveStoreDetails(sid, { location: f.location ?? '', keeper_name: f.keeper_name ?? '', keeper_email: f.keeper_email ?? '', phone: f.phone ?? '', hours: f.hours ?? '' });
     ctx.toast(s ? 'Store saved.' : 'Store added.');
   });
 }

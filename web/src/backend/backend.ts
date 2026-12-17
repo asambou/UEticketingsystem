@@ -1,5 +1,5 @@
 import type {
-  CustomerUpdate, AccessOverview, SalesAccount, SalesAccountInput, StockLot, StockProduct, StockStore, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
+  CustomerUpdate, AccessOverview, SalesAccount, SalesAccountInput, StockLot, StockProduct, StockStore, StockStoreDetails, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
   Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
@@ -69,6 +69,8 @@ export interface Backend {
   /** Stock (migration 018). Writes need stock write access, except marking stock on a ticket you may update. */
   stock: {
     saveStore(id: string, name: string, active: boolean): Promise<StockStore>;
+    /** Person in charge, contact, location, opening hours (migration 019). */
+    saveStoreDetails(id: string, d: StockStoreDetails): Promise<StockStore>;
     saveProduct(id: string, p: Pick<StockProduct, 'name' | 'unit' | 'category' | 'tracking' | 'reorder_level' | 'active'>): Promise<StockProduct>;
     /** Returns the new stock IDs: one per unit, or one for the batch. */
     receive(product: string, store: string, qty: number, unitCost: number | null, serials: string[], supplier: string, note: string): Promise<StockLot[]>;

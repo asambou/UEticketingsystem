@@ -349,7 +349,8 @@ export interface SalesAccountEvent { id: number; account_id: string; at: string;
 export interface NewSalesEntry { line_key: string; sale_date: string; customer: string; item: string; qty: number; unit_price: number; currency: string; note: string }
 
 // Stock (migration 018) ------------------------------------------------------------
-export interface StockStore { id: string; name: string; is_main: boolean; active: boolean }
+export interface StockStoreDetails { location: string; keeper_name: string; keeper_email: string; phone: string; hours: string }
+export interface StockStore extends Partial<StockStoreDetails> { id: string; name: string; is_main: boolean; active: boolean }
 export interface StockProduct { id: string; name: string; unit: string; category: 'energy' | 'commodities'; tracking: 'unit' | 'batch'; catalogue_name: string | null; reorder_level: number; active: boolean }
 export interface StockLot { id: string; code: string; product_id: string; qty_received: number; unit_cost: number | null; serial: string; supplier: string; received_at: string; received_by_name: string }
 export type StockMoveKind = 'receive' | 'transfer' | 'ticket' | 'issue' | 'invoice' | 'cash_sale' | 'count' | 'return';
