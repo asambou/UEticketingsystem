@@ -507,3 +507,14 @@ button.icon { min-width: 36px; padding: 0 8px; }
 .register-totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
 .account-dialog { width: min(46rem, 96vw); }
 .account-dialog .history ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.9em; }
+
+/* Stock (migration 018) */
+.stock-levels tr.low th, .stock-levels tr.low td.strong { color: var(--warn, #9a5b00); }
+.warn-panel { border-left: 4px solid var(--warn, #9a5b00); }
+.warnings { margin: 0; padding-left: 1.1rem; }
+.warnings li { margin: 0.25rem 0; }
+.warnings .link { margin-left: 0.6rem; }
+.mono-id { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: 0.35rem 0; border-bottom: 1px solid var(--line, #e3e3e3); }
+.stock-use summary, .sheet-side details summary { cursor: pointer; margin: 0.5rem 0; }

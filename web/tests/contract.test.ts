@@ -32,7 +32,7 @@ describe('front end matches the database', () => {
 
   it('finds the calls it is meant to check', () => {
     expect(calls.map((c) => c.fn).sort()).toEqual([
-      'access_overview', 'add_catalogue_item', 'add_sales_entry', 'cancel_sales_entry', 'save_sales_account', 'cancel_sales_account', 'ask_deal_ok', 'convert_deal_to_proforma', 'mark_deal_lost', 'my_deal_rights', 'review_deal', 'save_deal', 'add_ticket_material', 'add_ticket_note', 'admin_update_member', 'cancel_invoice_document',
+      'access_overview', 'add_catalogue_item', 'add_sales_entry', 'cancel_sales_entry', 'save_sales_account', 'cancel_sales_account', 'save_stock_store', 'save_stock_product', 'receive_stock', 'transfer_stock', 'issue_stock', 'count_stock', 'return_stock', 'resolve_stock_warning', 'use_stock_on_ticket', 'add_stock_sale', 'ask_deal_ok', 'convert_deal_to_proforma', 'mark_deal_lost', 'my_deal_rights', 'review_deal', 'save_deal', 'add_ticket_material', 'add_ticket_note', 'admin_update_member', 'cancel_invoice_document',
       'convert_proforma_to_invoice', 'create_access_group', 'create_ticket', 'energy_mark_invitation_sent', 'energy_set_invitation_release',
       'energy_stage_invitation', 'list_energy_members', 'my_invoice_rights', 'my_rights', 'record_customer_update', 'record_invoice_payment',
       'record_technical_activity', 'review_invoice_document', 'save_invoice_document', 'set_group_member', 'set_group_right',

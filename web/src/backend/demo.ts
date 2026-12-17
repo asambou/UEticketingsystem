@@ -6,11 +6,12 @@ import { ConflictError } from './backend';
 import { demoInvoicing, seedInvoices, type DemoInvoiceState } from './demo-invoicing';
 import { demoDeals, seedDeals, type DemoDealState } from './demo-deals';
 import { demoSales, seedSales, type DemoSalesState } from './demo-sales';
+import { demoStock, seedStock, type DemoStockState } from './demo-stock';
 import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
 import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
 import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent, CatalogueItem } from '../types';
 
-const KEY = 'ug-service-desk-demo-v6';
+const KEY = 'ug-service-desk-demo-v7';
 
 interface DemoState {
   meId: string;
@@ -22,6 +23,7 @@ interface DemoState {
   invoicing: DemoInvoiceState;
   deals?: DemoDealState;
   sales?: DemoSalesState;
+  stock?: DemoStockState;
   catalogue?: CatalogueItem[];
 }
 
@@ -97,6 +99,16 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
   const invoicing = demoInvoicing(() => s.invoicing, me, () => DEMO_ROLES, () => s.profiles, changed);
   const deals = demoDeals(() => (s.deals ??= seedDeals()), me, invoicing, invoicing.api, changed);
   const sales = demoSales(() => (s.sales ??= seedSales(today())), me, invoicing, changed);
+  const stock = demoStock(() => (s.stock ??= seedStock(catalogue())), me, invoicing, {
+    canUpdateTicket: (id) => isManaging(me().role) || find(id).assignee_id === me().id,
+    ticketNumber: (id) => find(id).number,
+    recordTicketMaterial: (id, p, qty, code, lotId) => {
+      const e = event(id, 'material', 'Internal Follow-up', `Material used: ${p.name} × ${qty} ${p.unit} (${code})`, {}, { material: p.name, qty, unit: p.unit, stock_id: code });
+      s.materials.push({ id: ++s.seq.material, ticket_id: id, event_id: e.id, material: p.name, unit: p.unit, qty, recorded_at: e.at, recorded_by: me().id, lot_id: lotId });
+    },
+    addSale: (id, line, date, customer, item, qty, unitPrice, currency, note) => sales.api.add(id, { line_key: line, sale_date: date, customer, item, qty, unit_price: unitPrice, currency, note }),
+  }, changed);
+  invoicing.hooks.status = (d, lines, from) => stock.invoiceStatus(d, lines, from);
   const nameOf = (id: string | null) => s.profiles.find((p) => p.id === id)?.name ?? null;
   const ref = (list: string, v: string, label: string) => {
     if (!listValues(DEMO_LISTS, list).includes(v)) throw new Error(`Invalid ${label}: ${v || 'empty'}`);
@@ -167,7 +179,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async requestPasswordReset() {},
     async setOwnPassword() {},
     async load(): Promise<Snapshot> {
-      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data(), rights: invoicing.rights(), deals: deals.data(), sales: sales.data() });
+      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data(), rights: invoicing.rights(), deals: deals.data(), sales: sales.data(), stock: stock.data() });
     },
     async myMembership() { return { role: me().role, active: true }; },
 
@@ -246,13 +258,15 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
       if (!DEMO_LISTS.unit?.some((u) => u.value === unit)) throw new Error('Choose a unit from the list');
       if (catalogue().some((m) => m.name.toLowerCase() === n.toLowerCase())) throw new Error('That material is already in the list');
       s.catalogue = [...catalogue(), { name: n, unit }];
+      stock.materialAdded(n, unit);
       changed();
     },
     subscribe(onChange) { listeners.add(onChange); return () => listeners.delete(onChange); },
     invoicing: invoicing.api,
     access: invoicing.access,
     deals: deals.api,
-    sales: sales.api,
+    sales: { ...sales.api, async cancel(id, reason) { const e = await sales.api.cancel(id, reason); stock.saleCancelled(id); changed(); return e; } },
+    stock: stock.api,
     admin: null,
     reset() { s = seedDemo(); changed(); },
     switchUser(id) { if (s.profiles.some((p) => p.id === id)) { s.meId = id; changed(); } },

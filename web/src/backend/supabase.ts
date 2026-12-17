@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  AccessOverview, CatalogueItem, SalesAccount, SalesAccountEvent, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
+  AccessOverview, CatalogueItem, StockData, StockLot, StockMove, StockProduct, StockStore, StockWarning, SalesAccount, SalesAccountEvent, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
   InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
@@ -94,7 +94,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     const r = await sb.rpc('my_rights', {});
     if (r.error?.code === 'PGRST202') {
       const lvl = invoicing?.rights.level ?? 'none';
-      return { invoicing, rights: { invoicing: lvl, sales_calculator: 'none', sales_report: 'none', owner: !!invoicing?.rights.owner, groups: [] } };
+      return { invoicing, rights: { invoicing: lvl, sales_calculator: 'none', sales_report: 'none', stock: 'none', owner: !!invoicing?.rights.owner, groups: [] } };
     }
     fail(r.error);
     return { invoicing, rights: r.data as Rights };
@@ -150,6 +150,23 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     return { level: rights.sales_report, lines: lines.data as { key: string; label: string }[], entries: entries.map(toEntry), accounts: accounts.map(toAccount), accountEvents };
   }
 
+  async function loadStock(rights: Rights): Promise<StockData | null> {
+    if (!rights.stock || rights.stock === 'none') return null;
+    const [stores, products, lots, moves, warnings] = await Promise.all([
+      all<StockStore>('stock_stores', 'id,name,is_main,active', 'name'),
+      all<Record<string, unknown>>('stock_products', 'id,name,unit,category,tracking,catalogue_name,reorder_level,active', 'name'),
+      all<Record<string, unknown>>('stock_lots', 'id,code,product_id,qty_received,unit_cost,serial,supplier,received_at,received_by_name', 'code'),
+      all<Record<string, unknown>>('stock_moves', 'id,lot_id,kind,qty,from_store,to_store,ticket_id,document_id,sales_entry_id,billed_document_id,returned_by_move,note,by_name,at', 'id'),
+      all<StockWarning>('stock_warnings', 'id,at,code,document_id,message,resolved,resolved_by_name', 'id'),
+    ]);
+    return {
+      level: rights.stock, stores, warnings,
+      products: products.map((p) => ({ ...p, reorder_level: Number(p.reorder_level) }) as unknown as StockProduct),
+      lots: lots.map((l) => ({ ...l, qty_received: Number(l.qty_received), unit_cost: l.unit_cost === null ? null : Number(l.unit_cost) }) as unknown as StockLot),
+      moves: moves.map((m) => ({ ...m, qty: Number(m.qty) }) as unknown as StockMove),
+    };
+  }
+
   const doc = async (fn: string, args: Record<string, unknown>) => toDocument(await rpc<Record<string, unknown>>(fn, args));
 
   return {
@@ -193,7 +210,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       }
       return {
         me, profiles: everyone, lists, roles: roles.data as StaffRole[],
-        ...(await loadAccess().then(async (x) => ({ ...x, deals: await loadDeals(x.rights), sales: await loadSales(x.rights) }))),
+        ...(await loadAccess().then(async (x) => ({ ...x, deals: await loadDeals(x.rights), sales: await loadSales(x.rights), stock: await loadStock(x.rights) }))),
         tickets: tickets.data as Ticket[],
         events: events.data as TicketEvent[],
         materials: (materials.data as MaterialUse[]).map((m) => ({ ...m, qty: Number(m.qty) })),
@@ -219,7 +236,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
     subscribe(onChange) {
       const channel = sb.channel('service-desk');
-      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals', 'sales_entries', 'sales_accounts']) {
+      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals', 'sales_entries', 'sales_accounts', 'stock_moves', 'stock_lots', 'stock_products', 'stock_stores', 'stock_warnings']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange());
       }
       channel.subscribe();
@@ -252,6 +269,22 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       cancel: (id, reason) => entryRpc('cancel_sales_entry', { p_id: id, p_reason: reason }),
       saveAccount: (id, version, row) => accountRpc('save_sales_account', { p_id: id, p_version: version, p_row: row }),
       cancelAccount: (id, version, reason) => accountRpc('cancel_sales_account', { p_id: id, p_version: version, p_reason: reason }),
+    },
+
+    stock: {
+      saveStore: (id, name, active) => rpc<StockStore>('save_stock_store', { p_id: id, p_name: name, p_active: active }),
+      saveProduct: (id, p) => rpc<StockProduct>('save_stock_product', { p_id: id, p_name: p.name, p_unit: p.unit, p_category: p.category, p_tracking: p.tracking,
+        p_reorder_level: p.reorder_level, p_active: p.active }),
+      receive: (product, store, qty, unitCost, serials, supplier, note) => rpc<StockLot[]>('receive_stock', { p_product: product, p_store: store, p_qty: qty,
+        p_unit_cost: unitCost, p_serials: serials, p_supplier: supplier, p_note: note }),
+      transfer: (codes, qty, from, to, note) => rpc<number>('transfer_stock', { p_codes: codes, p_qty: qty, p_from: from, p_to: to, p_note: note }),
+      issue: (codes, qty, note) => rpc<number>('issue_stock', { p_codes: codes, p_qty: qty, p_note: note }),
+      count: (code, store, counted, note) => rpc<number>('count_stock', { p_code: code, p_store: store, p_counted: counted, p_note: note }),
+      returnMove: async (moveId, store, note) => { await rpc('return_stock', { p_move: moveId, p_store: store, p_note: note }); },
+      resolveWarning: async (id) => { await rpc('resolve_stock_warning', { p_id: id }); },
+      useOnTicket: (ticketId, codes, qty) => rpc<number>('use_stock_on_ticket', { p_ticket: ticketId, p_codes: codes, p_qty: qty }),
+      sale: async (id, line, date, customer, codes, qty, unitPrice, currency, note) => { await rpc('add_stock_sale', { p_id: id, p_line: line, p_date: date,
+        p_customer: customer, p_codes: codes, p_qty: qty, p_unit_price: unitPrice, p_currency: currency, p_note: note }); },
     },
 
     access: {

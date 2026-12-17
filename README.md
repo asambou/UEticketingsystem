@@ -209,3 +209,14 @@ Sales, Weekly report replaces the cash sales sheets, the Invoice Tracker and the
 Weekly report part 2, the "Contracts and debts" tab under Sales: NAWEC O&M spare parts, monthly O&M, tenders and old debts. Each row is owed in one currency with one running paid total, as the workbook keeps them; the balance and the totals per currency are worked out. NAWEC rows carry a delivery status; monthly O&M rows carry the euro amount next to the GMD amount; old debts carry quantity, unit price and Commodities or Oil. Every change is kept with the old and new figures (sales_account_events). A wrong row is cancelled with a reason, never deleted. Access follows the sales_report area of the groups.
 
 To bring in the existing sheets, run `python3 -I database/import/registers_from_workbook.py WORKBOOK.xlsx OUTPUT.sql` with OUTPUT outside the repository, then run OUTPUT once in the SQL Editor after migration 017. Re-running it skips rows already imported.
+
+## Stock (migration 018)
+
+The Stock area holds stock in several stores, with an ID on every unit (panels, inverters, batteries: like a serial) and one ID per batch for bulk products (cable, lugs, rice). IDs look like UG000123; write them on the items. Tabs: Stock levels (per product and store, with reorder levels), Stock IDs (where each ID is and what happened to it), Stores and products. Every item on the materials list is a product, and new materials become products automatically.
+
+Stock leaves once per ID:
+- the store admin: issue to a ticket, other issue (with a reason), move between stores, count;
+- a ticket: "Use items from stock" with the IDs;
+- an approved invoice: lines whose ID column holds stock IDs ("Add by stock ID" in the editor). IDs already used on a ticket are marked billed, not taken again. An ID with nothing left does not block approval; it is listed under "Needs checking";
+- a cash sale recorded with stock IDs.
+Cancelling an approved invoice or a cash sale puts its stock back. Automatic moves take from the main store first, then wherever the ID is. Access is the "stock" area of the groups; the new group "Stores and logistics" has write access.

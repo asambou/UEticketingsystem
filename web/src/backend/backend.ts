@@ -1,5 +1,5 @@
 import type {
-  CustomerUpdate, AccessOverview, SalesAccount, SalesAccountInput, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
+  CustomerUpdate, AccessOverview, SalesAccount, SalesAccountInput, StockLot, StockProduct, StockStore, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
   Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
@@ -64,6 +64,22 @@ export interface Backend {
     /** NAWEC spares, monthly O&M, tenders, old debts. version null adds a row. */
     saveAccount(id: string, version: number | null, row: SalesAccountInput): Promise<SalesAccount>;
     cancelAccount(id: string, version: number, reason: string): Promise<SalesAccount>;
+  };
+
+  /** Stock (migration 018). Writes need stock write access, except marking stock on a ticket you may update. */
+  stock: {
+    saveStore(id: string, name: string, active: boolean): Promise<StockStore>;
+    saveProduct(id: string, p: Pick<StockProduct, 'name' | 'unit' | 'category' | 'tracking' | 'reorder_level' | 'active'>): Promise<StockProduct>;
+    /** Returns the new stock IDs: one per unit, or one for the batch. */
+    receive(product: string, store: string, qty: number, unitCost: number | null, serials: string[], supplier: string, note: string): Promise<StockLot[]>;
+    transfer(codes: string, qty: number | null, from: string, to: string, note: string): Promise<number>;
+    issue(codes: string, qty: number | null, note: string): Promise<number>;
+    count(code: string, store: string, counted: number, note: string): Promise<number>;
+    returnMove(moveId: number, store: string, note: string): Promise<void>;
+    resolveWarning(id: number): Promise<void>;
+    useOnTicket(ticketId: string, codes: string, qty: number | null): Promise<number>;
+    /** A cash sale of stock: records the sale and takes the stock out. */
+    sale(id: string, line: string, date: string, customer: string, codes: string, qty: number | null, unitPrice: number, currency: string, note: string): Promise<void>;
   };
 
   /** Groups: owners only. */
