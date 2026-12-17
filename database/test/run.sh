@@ -61,6 +61,8 @@ run database/migrations/017_sales_registers.sql
 run database/test/v4/95_registers.sql
 run database/migrations/018_stock.sql
 run database/test/v4/97_stock.sql
+run database/migrations/019_store_details.sql
+run database/test/v4/98_store_details.sql
 run database/test/v4/30_where.sql
 for m in database/migrations/*.sql; do
   case "$m" in */0[01][0-9]_*) ;; *) run "$m" ;; esac

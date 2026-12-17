@@ -108,6 +108,16 @@ export function demoStock(state: () => DemoStockState, me: () => Profile, access
       changed();
       return structuredClone(st);
     },
+    async saveStoreDetails(id, d) {
+      writer();
+      const email = d.keeper_email.trim().toLowerCase();
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('That email address does not look right');
+      const st = s().stores.find((x) => x.id === id);
+      if (!st) throw new Error('Store not found');
+      Object.assign(st, { location: d.location.trim(), keeper_name: d.keeper_name.trim(), keeper_email: email, phone: d.phone.trim(), hours: d.hours.trim() });
+      changed();
+      return structuredClone(st);
+    },
     async saveProduct(id, p) {
       writer();
       const n = p.name.trim();

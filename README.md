@@ -219,4 +219,4 @@ Stock leaves once per ID:
 - a ticket: "Use items from stock" with the IDs;
 - an approved invoice: lines whose ID column holds stock IDs ("Add by stock ID" in the editor). IDs already used on a ticket are marked billed, not taken again. An ID with nothing left does not block approval; it is listed under "Needs checking";
 - a cash sale recorded with stock IDs.
-Cancelling an approved invoice or a cash sale puts its stock back. Automatic moves take from the main store first, then wherever the ID is. Access is the "stock" area of the groups; the new group "Stores and logistics" has write access.
+Cancelling an approved invoice or a cash sale puts its stock back. Automatic moves take from the main store first, then wherever the ID is. Access is the "stock" area of the groups; the new group "Stores and logistics" has write access. Each store can carry the person in charge, their email and phone, its location and opening hours (migration 019).
