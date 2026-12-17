@@ -208,7 +208,7 @@ export function openDeal(ctx: Ctx, opts: { id?: string; copyFrom?: string }) {
           ['Cost', 'Net sales', 'Profit', 'Markup'].map((c) => h('th', { scope: 'col', class: 'n' }, c)), h('th', { scope: 'col' }, 'Check'),
           h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Remove')))),
         linesBody)),
-      h('p', { class: 'small' }, 'Leave Unit price empty to use the minimum markup (shown greyed). Lines with the same bundle name become one proforma line, for example Accessories.'),
+      h('p', { class: 'small' }, 'Leave Unit price empty to use the target markup (shown greyed). Lines with the same bundle name become one proforma line, for example Accessories.'),
       editable ? h('button', { class: 'ghost', type: 'button', on: { click: () => { lines.push(blankLine()); dirty = true; drawLines(); } } }, 'Add item') : null),
     h('div', { class: 'wide' },
       h('h3', null, 'Extra deal costs'),

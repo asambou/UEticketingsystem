@@ -184,7 +184,7 @@ If the import reader is corrected later, `python3 -I database/import/invoices_fr
 
 Sales, Deal calculator follows the "Sales Deal & Profitability Calculator" workbook. A deal holds item lines (quantity, unit cost, optional unit price, optional invoice bundle) and extra deal costs. The database works out every figure the way `web/src/deals.ts` does; both are tested against a fictional example laid out like the workbook (`web/tests/fixtures/example-deal.json`), whose expected figures come from the workbook's own column formulas.
 
-- Unit price: the price typed, or unit cost x (1 + minimum markup), as the workbook does.
+- Unit price: the price typed, or unit cost x (1 + target markup). The workbook heads this column "at Target Margin" but its formula used the minimum; migration 016 follows the heading. Saved deals keep their figures until next saved.
 - Line check: below the minimum markup is BELOW FLOOR, below the target is BELOW TARGET. Lines without a cost (installation, services) are not checked.
 - Decision: ENTER SELLING PRICES, LOSS-MAKING, BELOW MINIMUM - ESCALATE, REVIEW / NEGOTIATE or PROFITABLE - WITHIN TARGET, from the margin after deal costs (profit on no-cost lines excluded, as in the workbook).
 - A loss-making deal, a deal below the minimum, or one with a line below the floor needs a Management OK (owners or the Management group, never the person who prepared it). Saving a deal clears its OK.
