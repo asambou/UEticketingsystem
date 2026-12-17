@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  CatalogueItem, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoicePerson, InvoiceRights,
+  AccessOverview, CatalogueItem, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
   InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
@@ -88,6 +88,18 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     };
   }
 
+  /** Rights from the groups. Before migration 012 they follow the invoicing rights. */
+  async function loadAccess(): Promise<{ invoicing: InvoiceData | null; rights: Rights }> {
+    const invoicing = await loadInvoicing();
+    const r = await sb.rpc('my_rights', {});
+    if (r.error?.code === 'PGRST202') {
+      const lvl = invoicing?.rights.level ?? 'none';
+      return { invoicing, rights: { invoicing: lvl, sales_calculator: 'none', sales_report: 'none', owner: !!invoicing?.rights.owner, groups: [] } };
+    }
+    fail(r.error);
+    return { invoicing, rights: r.data as Rights };
+  }
+
   const doc = async (fn: string, args: Record<string, unknown>) => toDocument(await rpc<Record<string, unknown>>(fn, args));
 
   return {
@@ -131,7 +143,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       }
       return {
         me, profiles: everyone, lists, roles: roles.data as StaffRole[],
-        invoicing: await loadInvoicing(),
+        ...(await loadAccess()),
         tickets: tickets.data as Ticket[],
         events: events.data as TicketEvent[],
         materials: (materials.data as MaterialUse[]).map((m) => ({ ...m, qty: Number(m.qty) })),
@@ -172,10 +184,16 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       pay: (invoiceId, receiptId, amount, date, method, reference) => doc('record_invoice_payment', {
         p_invoice_id: invoiceId, p_receipt_id: receiptId, p_amount: amount, p_date: date, p_method: method, p_reference: reference }),
       cancel: (id, version, note) => doc('cancel_invoice_document', { p_id: id, p_version: version, p_note: note }),
-      people: () => rpc<InvoicePerson[]>('list_invoice_people', {}),
-      setAccess: async (profileId, level, approver) => { await rpc('set_invoice_access', { p_profile: profileId, p_level: level, p_approver: approver }); },
       updateSettings: async (s) => { await rpc('update_invoice_settings', { p: s }); },
       setStamp: async (image) => { await rpc('set_invoice_stamp', { p_image: image ?? '' }); },
+    },
+
+    access: {
+      overview: () => rpc<AccessOverview>('access_overview', {}),
+      createGroup: (label) => rpc<string>('create_access_group', { p_label: label }),
+      setRight: async (group, area, level) => { await rpc('set_group_right', { p_group: group, p_area: area, p_level: level }); },
+      setMember: async (group, profileId, member) => { await rpc('set_group_member', { p_group: group, p_profile: profileId, p_member: member }); },
+      setApprover: async (profileId, approver) => { await rpc('set_invoice_approver', { p_profile: profileId, p_approver: approver }); },
     },
 
     admin: {

@@ -49,7 +49,7 @@ describe('app on the demo backend', () => {
     await tick(500);
     expect(document.querySelector('.who')?.textContent).toContain('Finance');
     expect(document.querySelector('.top-actions button.primary')?.textContent).toBe('New ticket');
-    const nav = [...document.querySelectorAll('.rail nav a')].map((a) => a.textContent).join('|');
+    const nav = [...document.querySelectorAll('.rail nav a, .tabs a')].map((a) => a.textContent).join('|');
     expect(nav).toContain('Customer updates');
     expect(document.querySelectorAll('.pipe-seg').length).toBeGreaterThan(3);
   });
@@ -57,7 +57,7 @@ describe('app on the demo backend', () => {
   it('shows a technician only the work pages they may use', async () => {
     backend.switchUser('demo-tech-a');
     await tick(500);
-    const nav = [...document.querySelectorAll('.rail nav a')].map((a) => a.textContent);
+    const nav = [...document.querySelectorAll('.rail nav a, .tabs a')].map((a) => a.textContent);
     expect(nav.join('|')).not.toContain('Customer updates');
     expect(document.querySelector('.top-actions button.primary')).toBeNull();
     location.hash = 'tech';

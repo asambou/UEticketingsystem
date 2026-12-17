@@ -6,13 +6,15 @@ import { ConflictError } from './backend';
 import { cents, invoiceTotals, outstanding } from '../invoicing';
 import { addDays } from '../domain';
 import type {
-  InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceDraft, InvoiceEvent, InvoiceLevel, InvoiceLine, InvoiceLineInput, InvoiceSettings,
+  AccessGroup, Area, Rights, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceDraft, InvoiceEvent, InvoiceLevel, InvoiceLine, InvoiceLineInput, InvoiceSettings,
   Profile, StaffRole,
 } from '../types';
 
 export interface DemoInvoiceState {
   ownerId: string;
-  access: Record<string, 'read' | 'write'>;
+  /** Access groups, as in migration 012. */
+  groups: AccessGroup[];
+  members: Record<string, string[]>;
   approvers: string[];
   settings: InvoiceSettings;
   stamp: string | null;
@@ -41,7 +43,14 @@ export function seedInvoices(day: string): DemoInvoiceState {
   const year = day.slice(0, 4);
   const s: DemoInvoiceState = {
     ownerId: 'demo-ops',
-    access: { 'demo-sales': 'write', 'demo-finance': 'read' },
+    groups: [
+      { key: 'management', label: 'Management', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write' } },
+      { key: 'sales', label: 'Sales and business development', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write' } },
+      { key: 'finance', label: 'Finance', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write' } },
+      { key: 'operations', label: 'Operations', rights: { invoicing: 'read', sales_calculator: 'write', sales_report: 'read' } },
+      { key: 'technical', label: 'Technical', rights: { invoicing: 'none', sales_calculator: 'none', sales_report: 'none' } },
+    ],
+    members: { management: [], sales: ['demo-sales'], finance: ['demo-finance'], operations: ['demo-ops'], technical: ['demo-tech-a', 'demo-tech-b', 'demo-tech-c', 'demo-tech-d'] },
     approvers: [],
     settings: {
       company: { name: 'Demo Energy Company Ltd', address: '1 Example Road\nThe Gambia', phone: '000 0000' },
@@ -81,14 +90,22 @@ export function seedInvoices(day: string): DemoInvoiceState {
   return s;
 }
 
-export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, roles: () => StaffRole[], profiles: () => Profile[], changed: () => void) {
+export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, _roles: () => StaffRole[], profiles: () => Profile[], changed: () => void) {
   const s = () => state();
-  const level = (p: Profile | undefined): InvoiceLevel => {
+  const RANK: Record<InvoiceLevel, number> = { none: 0, read: 1, write: 2 };
+  const areaLevel = (p: Profile | undefined, area: Area): InvoiceLevel => {
     if (!p || !p.active) return 'none';
     if (p.id === s().ownerId) return 'write';
-    if (!roles().find((r) => r.key === p.role)?.invoice_eligible) return 'none';
-    return s().access[p.id] ?? 'none';
+    let best: InvoiceLevel = 'none';
+    for (const g of s().groups) {
+      const l = g.rights[area] ?? 'none';
+      if ((s().members[g.key] ?? []).includes(p.id) && RANK[l] > RANK[best]) best = l;
+    }
+    return best;
   };
+  const level = (p: Profile | undefined) => areaLevel(p, 'invoicing');
+  const owner = () => { if (me().id !== s().ownerId) throw new Error('Only the owners manage groups'); };
+  const dropApproversWithoutAccess = () => { s().approvers = s().approvers.filter((id) => level(profiles().find((p) => p.id === id)) !== 'none'); };
   const approver = (p: Profile) => level(p) !== 'none' && (p.id === s().ownerId || s().approvers.includes(p.id));
   const actor = (need: 'read' | 'write') => {
     const a = me();
@@ -252,24 +269,6 @@ export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, 
       event(id, a, 'cancelled', note.trim());
       return done(d);
     },
-    async people() {
-      if (me().id !== s().ownerId) throw new Error('Only the invoicing owner manages access');
-      return profiles().filter((p) => p.active).map((p) => ({
-        id: p.id, name: p.name, role: p.role, eligible: !!roles().find((r) => r.key === p.role)?.invoice_eligible,
-        level: level(p), approver: s().approvers.includes(p.id), owner: p.id === s().ownerId,
-      }));
-    },
-    async setAccess(profileId, lvl, isApprover) {
-      if (me().id !== s().ownerId) throw new Error('Only the invoicing owner manages access');
-      if (profileId === s().ownerId) throw new Error('The owner always has full access');
-      const p = profiles().find((x) => x.id === profileId && x.active);
-      if (!p) throw new Error('Choose an active staff member');
-      if (lvl !== 'none' && !roles().find((r) => r.key === p.role)?.invoice_eligible) throw new Error('Their role cannot be given invoice access');
-      if (isApprover && lvl === 'none') throw new Error('An approver needs read or write access');
-      if (lvl === 'none') delete s().access[profileId]; else s().access[profileId] = lvl;
-      s().approvers = s().approvers.filter((x) => x !== profileId).concat(isApprover ? [profileId] : []);
-      changed();
-    },
     async updateSettings(next) {
       if (me().id !== s().ownerId) throw new Error('Only the invoicing owner changes settings');
       if (!next.company.name.trim()) throw new Error('The company name is required');
@@ -292,5 +291,65 @@ export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, 
       settings: s().settings, stamp: s().stamp, customers: s().customers, documents: s().documents, lines: s().lines, events: s().events,
     });
   }
-  return { api, data };
+  const access: Backend['access'] = {
+    async overview() {
+      owner();
+      return structuredClone({
+        groups: s().groups,
+        people: profiles().filter((p) => p.active).map((p) => ({
+          id: p.id, name: p.name, role: p.role, groups: s().groups.filter((g) => (s().members[g.key] ?? []).includes(p.id)).map((g) => g.key),
+          approver: p.id === s().ownerId || s().approvers.includes(p.id), owner: p.id === s().ownerId, invoicing: level(p),
+        })),
+      });
+    },
+    async createGroup(label) {
+      owner();
+      const name = label.trim();
+      if (name.length < 2 || name.length > 60) throw new Error('Give the group a name (2 to 60 characters)');
+      if (s().groups.some((g) => g.label.toLowerCase() === name.toLowerCase())) throw new Error('A group with that name already exists');
+      let key = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+      if (!/^[a-z]/.test(key)) key = 'g_' + key;
+      while (s().groups.some((g) => g.key === key)) key += '_2';
+      s().groups.push({ key, label: name, rights: { invoicing: 'none', sales_calculator: 'none', sales_report: 'none' } });
+      s().members[key] = [];
+      changed();
+      return key;
+    },
+    async setRight(group, area, lvl) {
+      owner();
+      const g = s().groups.find((x) => x.key === group);
+      if (!g) throw new Error('Group not found');
+      g.rights[area] = lvl;
+      dropApproversWithoutAccess();
+      changed();
+    },
+    async setMember(group, profileId, member) {
+      owner();
+      if (!s().groups.some((x) => x.key === group)) throw new Error('Group not found');
+      if (!profiles().some((p) => p.id === profileId && p.active)) throw new Error('Choose an active staff member');
+      const list = (s().members[group] ??= []);
+      s().members[group] = member ? [...new Set([...list, profileId])] : list.filter((x) => x !== profileId);
+      dropApproversWithoutAccess();
+      changed();
+    },
+    async setApprover(profileId, isApprover) {
+      owner();
+      if (profileId === s().ownerId) throw new Error('Owners always approve');
+      const p = profiles().find((x) => x.id === profileId && x.active);
+      if (!p) throw new Error('Choose an active staff member');
+      if (isApprover && level(p) === 'none') throw new Error('An approver needs invoice access through a group first');
+      s().approvers = s().approvers.filter((x) => x !== profileId).concat(isApprover ? [profileId] : []);
+      changed();
+    },
+  };
+
+  function rights(): Rights {
+    const p = me();
+    return {
+      invoicing: level(p), sales_calculator: areaLevel(p, 'sales_calculator'), sales_report: areaLevel(p, 'sales_report'),
+      owner: p.id === s().ownerId,
+      groups: s().groups.filter((g) => (s().members[g.key] ?? []).includes(p.id)).map((g) => g.label),
+    };
+  }
+  return { api, data, access, rights };
 }

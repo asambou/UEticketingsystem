@@ -45,18 +45,27 @@ describe('demo invoicing follows the database rules', () => {
   let b: ReturnType<typeof demoBackend>;
   beforeEach(() => { b = demoBackend(new MemoryStorage()); });
 
-  it('gives access only through the owner, and never to technicians', async () => {
+  it('gives access through groups that only the owners manage', async () => {
     b.switchUser('demo-tech-a');
     expect((await b.load()).invoicing).toBeNull();
+    expect((await b.load()).rights).toMatchObject({ invoicing: 'none', sales_calculator: 'none', groups: ['Technical'] });
     b.switchUser('demo-finance');
-    expect((await b.load()).invoicing?.rights).toEqual({ level: 'read', approver: false, owner: false });
-    await expect(b.invoicing.save('x', null, draft(), LINES)).rejects.toThrow(/write access/);
-    await expect(b.invoicing.setAccess('demo-finance', 'write', false)).rejects.toThrow(/owner/);
+    expect((await b.load()).invoicing?.rights).toEqual({ level: 'write', approver: false, owner: false });
+    await expect(b.access.setMember('finance', 'demo-tech-a', true)).rejects.toThrow(/owners/);
+    await expect(b.access.overview()).rejects.toThrow(/owners/);
     b.switchUser('demo-ops');
-    await expect(b.invoicing.setAccess('demo-tech-a', 'read', false)).rejects.toThrow(/cannot be given/);
-    await b.invoicing.setAccess('demo-finance', 'write', true);
+    await expect(b.access.setApprover('demo-tech-a', true)).rejects.toThrow(/through a group/);
+    await b.access.setApprover('demo-finance', true);
+    await b.access.setRight('finance', 'invoicing', 'read');
     b.switchUser('demo-finance');
-    expect((await b.load()).invoicing?.rights).toEqual({ level: 'write', approver: true, owner: false });
+    expect((await b.load()).invoicing?.rights).toEqual({ level: 'read', approver: true, owner: false });
+    await expect(b.invoicing.save('x', null, draft(), LINES)).rejects.toThrow(/write access/);
+    b.switchUser('demo-ops');
+    const key = await b.access.createGroup('Field supervisors');
+    await b.access.setRight(key, 'invoicing', 'read');
+    await b.access.setMember(key, 'demo-tech-a', true);
+    b.switchUser('demo-tech-a');
+    expect((await b.load()).invoicing?.rights.level).toBe('read');
   });
 
   it('runs proforma to invoice to receipts, with no self-approval', async () => {
@@ -79,7 +88,7 @@ describe('demo invoicing follows the database rules', () => {
     const sub = await b.invoicing.submit('i1', inv.version);
     // The owner prepared this invoice, so someone else must approve it.
     await expect(b.invoicing.review('i1', sub.version, true, '')).rejects.toThrow(/you prepared/);
-    await b.invoicing.setAccess('demo-sales', 'write', true);
+    await b.access.setApprover('demo-sales', true);
     b.switchUser('demo-sales');
     await b.invoicing.review('i1', sub.version, true, '');
     const r1 = await b.invoicing.pay('i1', 'r1', 100000, '2026-12-20', 'Bank transfer', 'TRX-1');
@@ -120,19 +129,21 @@ describe('invoicing screens', () => {
     await tick();
   });
   const nav = () => [...document.querySelectorAll('.rail nav a')].map((a) => a.textContent).join('|');
+  const tabs = () => [...document.querySelectorAll('.tabs a')].map((a) => a.textContent).join('|');
   const go = async (hash: string) => { location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); await tick(60); };
 
   it('shows the invoicing section only to people with access', async () => {
-    expect(nav()).toContain('Invoices');
-    expect(nav()).toContain('Approvals');
-    expect(nav()).toContain('Invoice settings');
+    expect(nav()).toContain('Invoicing');
+    await go('invoices');
+    expect(tabs()).toContain('Approvals');
+    expect(tabs()).toContain('Settings');
     backend.switchUser('demo-finance');
     await tick(500);
-    expect(nav()).toContain('Invoices');
-    expect(nav()).not.toContain('Approvals');
+    expect(nav()).toContain('Invoicing');
+    expect(tabs()).not.toContain('Approvals');
     backend.switchUser('demo-tech-a');
     await tick(500);
-    expect(nav()).not.toContain('Invoices');
+    expect(nav()).not.toContain('Invoicing');
     await go('invoices');
     expect(location.hash).toBe('#overview');
     // Earlier app instances keep listening in this test file; leave them on a user with access.
@@ -212,10 +223,51 @@ describe('page actions and access', () => {
   it('keeps Reports and export for managers and administrators', async () => {
     backend.switchUser('demo-sales');
     await tick(500);
-    expect([...document.querySelectorAll('.rail nav a')].map((a) => a.textContent).join('|')).not.toContain('Reports and export');
+    expect([...document.querySelectorAll('.rail nav a')].map((a) => a.textContent).join('|')).not.toContain('Reports');
     await go('exports');
     expect(location.hash).toBe('#overview');
     backend.switchUser('demo-ops');
     await tick(500);
+  });
+});
+
+describe('areas, tabs and groups', () => {
+  let backend: ReturnType<typeof demoBackend>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    localStorage.clear();
+    location.hash = '';
+    backend = demoBackend(localStorage);
+    startApp(document.getElementById('app')!, backend, { demo: backend, authType: null, authError: null });
+    await tick();
+  });
+  const go = async (hash: string) => { location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); await tick(80); };
+  const areas = () => [...document.querySelectorAll('.rail nav a')].map((a) => a.textContent?.replace(/\d+$/, ''));
+
+  it('keeps areas in the left panel, pages as tabs, and returns to the last tab', async () => {
+    expect(areas()).toEqual(['Service desk', 'Invoicing', 'Admin']);
+    expect([...document.querySelectorAll('.tabs a')].map((a) => a.textContent?.replace(/\d+$/, ''))).toContain('Materials');
+    await go('lists');
+    await go('invoices');
+    expect(document.querySelector('.rail nav a.current')?.textContent).toMatch(/^Invoicing/);
+    const desk = document.querySelector('.rail nav a') as HTMLAnchorElement;
+    expect(desk.getAttribute('href')).toBe('#lists');
+  });
+
+  it('lets an owner tick a person into a group and an approver on', async () => {
+    await go('groups');
+    await tick(200);
+    const box = document.querySelector('input[aria-label="Demo Technician A in Finance"]') as HTMLInputElement;
+    box.click();
+    await tick(500);
+    expect((await backend.access.overview()).people.find((p) => p.id === 'demo-tech-a')!.groups).toContain('finance');
+    const approve = document.querySelector('input[aria-label="Demo Technician A approves invoices"]') as HTMLInputElement;
+    expect(approve.disabled).toBe(false);
+    approve.click();
+    await tick(500);
+    expect((await backend.access.overview()).people.find((p) => p.id === 'demo-tech-a')!.approver).toBe(true);
+    // Leave earlier app instances on the owner.
+    backend.switchUser('demo-ops');
+    await tick(300);
   });
 });

@@ -1,10 +1,10 @@
 // Invoicing pages: the register of documents, the approval queue and the
 // owner's settings (who has access, who approves, letterhead and stamp).
 import { h, clear, field, options, formValues } from '../dom';
-import { formatDate, roleLabel } from '../domain';
+import { formatDate } from '../domain';
 import { CURRENCIES, KIND_LABEL, STATUS_LABEL, byNewest, emptyInvoiceFilter, filterDocuments, money, waitingFor, type InvoiceFilter } from '../invoicing';
 import type { Ctx } from '../app';
-import type { InvoiceDocument, InvoiceLevel, InvoicePerson, InvoiceSettings } from '../types';
+import type { InvoiceDocument, InvoiceSettings } from '../types';
 import { invoiceStatus, openInvoiceDocument, openInvoiceEditor } from './invoice-doc';
 
 const filter: InvoiceFilter = emptyInvoiceFilter();
@@ -82,41 +82,10 @@ export function approvalsPage(ctx: Ctx) {
 
 export function invoiceSettingsPage(ctx: Ctx) {
   const data = ctx.snap.invoicing!;
-  const people = h('div', { class: 'results' }, h('p', { class: 'muted' }, 'Loading staff...'));
-  const loadPeople = async () => {
-    try {
-      const list = await ctx.backend.invoicing.people();
-      people.replaceChildren(accessTable(ctx, list, loadPeople));
-    } catch (e) { people.replaceChildren(h('p', { class: 'form-error' }, (e as Error).message)); }
-  };
-  void loadPeople();
   return h('div', null,
-    h('section', { class: 'panel' }, h('h2', null, 'Who can use invoicing'),
-      h('p', { class: 'small' }, 'Read lets someone see and print documents. Write also lets them prepare, submit, convert and record payments. Approvers stamp documents; nobody approves their own. Technicians cannot be given access.'),
-      people),
+    h('p', { class: 'banner info' }, 'Who can see and use invoicing, and who approves, is set on the ', h('a', { href: '#groups' }, 'Groups'), ' page.'),
     settingsForm(ctx, data.settings),
     stampPanel(ctx, data.stamp));
-}
-
-function accessTable(ctx: Ctx, list: InvoicePerson[], reload: () => Promise<void>) {
-  const levels: Record<InvoiceLevel, string> = { none: 'No access', read: 'Read', write: 'Read and write' };
-  return h('div', { class: 'table-wrap' }, h('table', { class: 'tickets access' },
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Staff member'), h('th', { scope: 'col' }, 'Invoicing'), h('th', { scope: 'col' }, 'Approver'), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Save')))),
-    h('tbody', null, list.map((p) => {
-      if (p.owner) return h('tr', null, h('td', null, h('strong', null, p.name), h('span', { class: 'sub' }, roleLabel(p.role))),
-        h('td', null, 'Owner, full access'), h('td', null, 'Yes'), h('td', null));
-      const level = h('select', { 'aria-label': `Invoicing access for ${p.name}`, disabled: !p.eligible }, options(Object.keys(levels), p.level, undefined, levels));
-      const approver = h('input', { type: 'checkbox', 'aria-label': `${p.name} approves documents`, checked: p.approver, disabled: !p.eligible });
-      const row = h('tr', null,
-        h('td', null, h('strong', null, p.name), h('span', { class: 'sub' }, roleLabel(p.role) + (p.eligible ? '' : ': role not eligible'))),
-        h('td', null, level), h('td', null, approver),
-        h('td', null, p.eligible ? h('button', { class: 'ghost', type: 'button', on: { click: () => void ctx.run(row, async () => {
-          await ctx.backend.invoicing.setAccess(p.id, level.value as InvoiceLevel, approver.checked);
-          ctx.toast(`Invoicing access for ${p.name} saved.`);
-          await reload();
-        }) } }, 'Save') : null));
-      return row;
-    }))));
 }
 
 function settingsForm(ctx: Ctx, s: InvoiceSettings) {
