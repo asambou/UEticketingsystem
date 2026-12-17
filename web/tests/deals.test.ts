@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { dealFigures, proformaLines } from '../src/deals';
 import example from './fixtures/example-deal.json';
 
+// The workbook priced every line at the minimum markup (its formula pointed at the minimum cell),
+// so its figures are reproduced by giving each line that price. The default is now the target.
+const workbookLines = example.lines.map((l) => ({ ...l, price: l.price ?? Math.round(l.unit_cost * 1.1 * 100) / 100 }));
+
 describe('deal calculator', () => {
-  const f = dealFigures(example.lines, [], example.terms as never);
+  const f = dealFigures(workbookLines, [], example.terms as never);
 
   it('matches the workbook example', () => {
     const e = example.expected;
@@ -20,11 +24,19 @@ describe('deal calculator', () => {
   });
 
   it('turns the deal into proforma lines with accessories as one line', () => {
-    const lines = proformaLines(example.lines, f);
+    const lines = proformaLines(workbookLines, f);
     expect(lines.map((l) => l.description)).toEqual(['Lithium battery 15kWh', 'solar panels 620W', 'Inverter 8kw 1pcs', 'Solar panels frame',
       'automatic changeover switch 63A', 'Accessories', 'Installation']);
     expect(lines.reduce((a, l) => a + l.quantity * l.unit_price, 0)).toBeCloseTo(example.expected.invoice_total, 2);
     expect(lines.find((l) => l.description === 'Accessories')).toMatchObject({ quantity: 1 });
+  });
+
+  it('prices a line with no preferred price at the target markup', () => {
+    const d = dealFigures(example.lines, [], example.terms as never);
+    expect(d.lines[0]).toMatchObject({ unit_price: 167946, check: 'OK' });
+    expect(d.lines.every((l) => l.check === 'OK' || l.check === 'NO COST')).toBe(true);
+    expect(d.decision).toBe('PROFITABLE - WITHIN TARGET');
+    expect(d.needs_ok).toBe(false);
   });
 
   it('flags lines and deals that need a Management OK', () => {
@@ -58,7 +70,7 @@ describe('demo deals follow the database rules', () => {
     expect((await b.load()).deals).toBeNull();
     await expect(b.deals.save('x', null, terms, [], [])).rejects.toThrow(/sales calculator/);
     b.switchUser('demo-sales');
-    const d = await b.deals.save('deal-1', null, terms, example.lines, []);
+    const d = await b.deals.save('deal-1', null, terms, workbookLines, []);
     const e = example.expected;
     expect([d.item_cost, d.net_sales, d.customer_total, d.decision]).toEqual([e.item_cost, e.net_sales, e.customer_total, e.decision]);
     const doc = await b.deals.convert('deal-1', d.version, 'doc-from-deal');
@@ -99,8 +111,8 @@ describe('deal sheet', () => {
     };
     set('Line 1 item', 'Lithium battery 15kWh');
     set('Line 1 unit cost', '120000');
-    expect(dlg.querySelector('.f-check')?.textContent).toBe('BELOW TARGET');
-    expect(dlg.querySelector('.deal-summary')?.textContent).toContain('GMD 151,800.00');
+    expect(dlg.querySelector('.f-check')?.textContent).toBe('OK');
+    expect(dlg.querySelector('.deal-summary')?.textContent).toContain('GMD 158,700.00');
     set('Line 1 preferred unit price', '110000');
     expect(dlg.querySelector('.f-check')?.textContent).toBe('BELOW FLOOR');
     expect(dlg.querySelector('.decision')?.textContent).toBe('LOSS-MAKING');

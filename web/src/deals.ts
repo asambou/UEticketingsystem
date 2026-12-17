@@ -4,7 +4,8 @@
 //
 // Per line (workbook columns D to M):
 //   cost        = quantity x unit cost
-//   unit price  = the preferred price if given, else unit cost x (1 + minimum markup)
+//   unit price  = the preferred price if given, else unit cost x (1 + target markup)
+//                 (the workbook's heading; its formula used the minimum, see migration 016)
 //   discount    = quantity x unit price x discount %
 //   net sales   = quantity x unit price - discount
 //   profit      = net sales - cost
@@ -44,7 +45,7 @@ export function dealFigures(lines: DealLineInput[], costs: DealCostInput[], t: D
     const qty = Number(l.qty) || 0;
     const unitCost = Number(l.unit_cost) || 0;
     const cost = cents(qty * unitCost);
-    const unit = l.price !== null && l.price !== undefined && String(l.price) !== '' ? Number(l.price) : cents(unitCost * (1 + pct(t.min_markup)));
+    const unit = l.price !== null && l.price !== undefined && String(l.price) !== '' ? Number(l.price) : cents(unitCost * (1 + pct(t.target_markup)));
     const gross = cents(qty * unit);
     const discount = cents(gross * pct(t.discount_pct));
     const net = cents(gross - discount);
