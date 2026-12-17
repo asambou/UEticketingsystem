@@ -1,0 +1,198 @@
+{
+ "_note": "Fictional figures laid out like the Sales Profitability Calculator workbook example. Expected values come from the workbook column formulas (D, E, H, I, K, rows 41 to 49 and L44), applied in Python.",
+ "lines": [
+  {
+   "description": "Lithium battery 15kWh",
+   "qty": 1,
+   "unit_cost": 146040,
+   "price": null,
+   "bundle": ""
+  },
+  {
+   "description": "solar panels 620W",
+   "qty": 10,
+   "unit_cost": 6125,
+   "price": null,
+   "bundle": ""
+  },
+  {
+   "description": "Inverter 8kw 1pcs",
+   "qty": 1,
+   "unit_cost": 100865,
+   "price": null,
+   "bundle": ""
+  },
+  {
+   "description": "Solar panels frame",
+   "qty": 10,
+   "unit_cost": 1645,
+   "price": null,
+   "bundle": ""
+  },
+  {
+   "description": "automatic changeover switch 63A",
+   "qty": 1,
+   "unit_cost": 4630,
+   "price": null,
+   "bundle": ""
+  },
+  {
+   "description": "mccb breaker 200A",
+   "qty": 1,
+   "unit_cost": 3125,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "slotap 1 red and black each",
+   "qty": 6,
+   "unit_cost": 50,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "trunking pipe 40\u00d760 and small trunking pipe",
+   "qty": 4,
+   "unit_cost": 705,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "50MM CABLE LUGS",
+   "qty": 15,
+   "unit_cost": 65,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "50MM CABLE LUGS",
+   "qty": 10,
+   "unit_cost": 665,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "Breaker box solar type 24 way",
+   "qty": 1,
+   "unit_cost": 560,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "Ac Breaker two 32A",
+   "qty": 2,
+   "unit_cost": 470,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "DC breakers 32A",
+   "qty": 1,
+   "unit_cost": 1035,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "DC cable 6mm red and black 40miters each",
+   "qty": 40,
+   "unit_cost": 125,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "wall plug size 8mm full box",
+   "qty": 1,
+   "unit_cost": 700,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "flexible cable 2.5mm 20mitres",
+   "qty": 20,
+   "unit_cost": 115,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "wall plug size 12mm",
+   "qty": 15,
+   "unit_cost": 15,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "flexible pipe 25mm 50meters",
+   "qty": 50,
+   "unit_cost": 2715,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "voltage protector",
+   "qty": 2,
+   "unit_cost": 1595,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "AC SPD",
+   "qty": 1,
+   "unit_cost": 915,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "DC SPD",
+   "qty": 2,
+   "unit_cost": 1380,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "Earth cable 16mm 15 mitres",
+   "qty": 15,
+   "unit_cost": 225,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "Earth rot",
+   "qty": 1,
+   "unit_cost": 2960,
+   "price": null,
+   "bundle": "Accessories"
+  },
+  {
+   "description": "Installation",
+   "qty": 1,
+   "unit_cost": 0,
+   "price": 25000,
+   "bundle": ""
+  }
+ ],
+ "terms": {
+  "target_markup": 15,
+  "min_markup": 10,
+  "discount_pct": 0,
+  "vat_rate": 15,
+  "tax_mode": "added"
+ },
+ "expected": {
+  "item_cost": 502815.0,
+  "net_sales": 578096.5,
+  "tax": 86714.48,
+  "customer_total": 664810.98,
+  "margin_after_costs": 0.1,
+  "required_sales": 578237.25,
+  "decision": "REVIEW / NEGOTIATE",
+  "invoice_total": 578096.5
+ },
+ "first_line": {
+  "cost": 146040.0,
+  "unit_price": 160644.0,
+  "net": 160644.0,
+  "profit": 14604.0,
+  "tax": 24096.6,
+  "total": 184740.6
+ }
+}

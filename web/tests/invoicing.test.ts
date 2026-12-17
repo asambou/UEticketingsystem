@@ -245,7 +245,7 @@ describe('areas, tabs and groups', () => {
   const areas = () => [...document.querySelectorAll('.rail nav a')].map((a) => a.textContent?.replace(/\d+$/, ''));
 
   it('keeps areas in the left panel, pages as tabs, and returns to the last tab', async () => {
-    expect(areas()).toEqual(['Service desk', 'Invoicing', 'Admin']);
+    expect(areas()).toEqual(['Service desk', 'Invoicing', 'Sales', 'Admin']);
     expect([...document.querySelectorAll('.tabs a')].map((a) => a.textContent?.replace(/\d+$/, ''))).toContain('Materials');
     await go('lists');
     await go('invoices');

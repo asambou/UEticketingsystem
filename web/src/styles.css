@@ -345,6 +345,33 @@ dialog::backdrop { background: rgb(23 34 49 / 0.45); }
 td.late { color: var(--magenta); font-weight: 650; }
 @media print { .overview > :not(.progress) { display: none !important; } .progress .col-bar, .progress .meter-fill { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 
+/* Deals -------------------------------------------------------------------- */
+.deal-sheet { width: min(1280px, 96vw); }
+.deal-lines input { min-width: 0; width: 100%; }
+.deal-lines td:nth-child(1) { min-width: 220px; }
+.deal-lines td:nth-child(2) { width: 70px; }
+.deal-lines td:nth-child(3), .deal-lines td:nth-child(4) { width: 110px; }
+.deal-lines td:nth-child(5) { width: 130px; }
+.deal-lines td { vertical-align: middle; }
+.deal-costs input { width: 100%; min-width: 0; }
+.chk { font-size: 0.76rem; font-weight: 650; white-space: nowrap; }
+.c-ok { color: var(--green); }
+.c-below-target { color: #9a6412; }
+.c-below-floor { color: var(--magenta); }
+.c-no-cost { color: var(--ink-2); font-weight: 500; }
+.decision { display: inline-block; font-weight: 700; font-size: 0.82rem; padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.d-good { color: var(--green); }
+.d-warn { color: #9a6412; }
+.d-bad { color: var(--magenta); }
+.d-none { color: var(--ink-2); }
+.deal-summary dl { display: grid; grid-template-columns: max-content max-content; gap: 4px 28px; margin: 12px 0 0; }
+.deal-summary dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.deal-summary .strong { font-weight: 650; }
+.deal-summary .grand { font-weight: 750; border-top: 1px solid var(--line-2); padding-top: 4px; }
+.decision-line { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.deal-actions { flex-wrap: wrap; gap: 10px; }
+.deal-sheet .doc-history { margin: 18px 24px; }
+
 /* Invoicing ------------------------------------------------------------- */
 .nav-group { margin: 14px 10px 4px; font-size: 0.8rem; font-weight: 650; color: var(--ink-2); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }

@@ -4,6 +4,7 @@
 import type { Backend } from './backend';
 import { ConflictError } from './backend';
 import { demoInvoicing, seedInvoices, type DemoInvoiceState } from './demo-invoicing';
+import { demoDeals, seedDeals, type DemoDealState } from './demo-deals';
 import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
 import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
 import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent, CatalogueItem } from '../types';
@@ -18,6 +19,7 @@ interface DemoState {
   materials: MaterialUse[];
   seq: { ticket: number; event: number; material: number };
   invoicing: DemoInvoiceState;
+  deals?: DemoDealState;
   catalogue?: CatalogueItem[];
 }
 
@@ -91,6 +93,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
   };
   const catalogue = () => s.catalogue ?? DEMO_CATALOGUE;
   const invoicing = demoInvoicing(() => s.invoicing, me, () => DEMO_ROLES, () => s.profiles, changed);
+  const deals = demoDeals(() => (s.deals ??= seedDeals()), me, invoicing, invoicing.api, changed);
   const nameOf = (id: string | null) => s.profiles.find((p) => p.id === id)?.name ?? null;
   const ref = (list: string, v: string, label: string) => {
     if (!listValues(DEMO_LISTS, list).includes(v)) throw new Error(`Invalid ${label}: ${v || 'empty'}`);
@@ -161,7 +164,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async requestPasswordReset() {},
     async setOwnPassword() {},
     async load(): Promise<Snapshot> {
-      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data(), rights: invoicing.rights() });
+      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data(), rights: invoicing.rights(), deals: deals.data() });
     },
     async myMembership() { return { role: me().role, active: true }; },
 
@@ -245,6 +248,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     subscribe(onChange) { listeners.add(onChange); return () => listeners.delete(onChange); },
     invoicing: invoicing.api,
     access: invoicing.access,
+    deals: deals.api,
     admin: null,
     reset() { s = seedDemo(); changed(); },
     switchUser(id) { if (s.profiles.some((p) => p.id === id)) { s.meId = id; changed(); } },
