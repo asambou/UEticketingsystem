@@ -8,9 +8,10 @@ import { reportPage } from './report';
 import { workloadPage, cataloguePage, listsPage, exportsPage } from './reference-pages';
 import { accessPage } from './access';
 import { approvalsPage, invoicesPage, invoiceSettingsPage } from './invoices';
+import { groupsPage } from './groups';
 
 export type PageKey = 'overview' | 'tickets' | 'tech' | 'manager' | 'report' | 'workload' | 'catalogue' | 'lists' | 'exports' | 'access'
-  | 'invoices' | 'approvals' | 'invoice-settings';
+  | 'invoices' | 'approvals' | 'invoice-settings' | 'groups';
 
 export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: Ctx): HTMLElement; allowed?(me: Profile, snap: Snapshot): boolean }> = {
   overview: { title: 'Overview', render: overviewPage },
@@ -25,5 +26,6 @@ export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: 
   access: { title: 'Team access', lede: 'Who can sign in, and what they can do.', render: accessPage, allowed: (me) => me.role === 'admin' },
   invoices: { title: 'Invoices', lede: 'Proforma invoices, invoices and receipts, newest first.', render: invoicesPage, allowed: (_me, s) => !!s.invoicing },
   approvals: { title: 'Approvals', lede: 'Documents waiting to be checked and stamped.', render: approvalsPage, allowed: (_me, s) => !!s.invoicing?.rights.approver },
-  'invoice-settings': { title: 'Invoice settings', lede: 'Access, approvers, letterhead and stamp.', render: invoiceSettingsPage, allowed: (_me, s) => !!s.invoicing?.rights.owner },
+  'invoice-settings': { title: 'Invoice settings', lede: 'Letterhead, bank details and stamp.', render: invoiceSettingsPage, allowed: (_me, s) => !!s.invoicing?.rights.owner },
+  groups: { title: 'Groups', lede: 'What each group can use, who is in it, and who approves invoices.', render: groupsPage, allowed: (_me, s) => s.rights.owner },
 };

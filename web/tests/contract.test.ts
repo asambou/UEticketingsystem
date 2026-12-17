@@ -32,11 +32,11 @@ describe('front end matches the database', () => {
 
   it('finds the calls it is meant to check', () => {
     expect(calls.map((c) => c.fn).sort()).toEqual([
-      'add_catalogue_item', 'add_ticket_material', 'add_ticket_note', 'admin_update_member', 'cancel_invoice_document', 'convert_proforma_to_invoice',
-      'create_ticket', 'energy_mark_invitation_sent', 'energy_set_invitation_release', 'energy_stage_invitation', 'list_energy_members',
-      'list_invoice_people', 'my_invoice_rights', 'record_customer_update', 'record_invoice_payment', 'record_technical_activity',
-      'review_invoice_document', 'save_invoice_document', 'set_invoice_access', 'set_invoice_stamp', 'submit_invoice_document',
-      'update_invoice_settings', 'update_ticket',
+      'access_overview', 'add_catalogue_item', 'add_ticket_material', 'add_ticket_note', 'admin_update_member', 'cancel_invoice_document',
+      'convert_proforma_to_invoice', 'create_access_group', 'create_ticket', 'energy_mark_invitation_sent', 'energy_set_invitation_release',
+      'energy_stage_invitation', 'list_energy_members', 'my_invoice_rights', 'my_rights', 'record_customer_update', 'record_invoice_payment',
+      'record_technical_activity', 'review_invoice_document', 'save_invoice_document', 'set_group_member', 'set_group_right',
+      'set_invoice_approver', 'set_invoice_stamp', 'submit_invoice_document', 'update_invoice_settings', 'update_ticket',
     ]);
   });
 
@@ -44,6 +44,7 @@ describe('front end matches the database', () => {
     it(`calls ${fn} with exactly its parameters`, () => {
       const params = fns.get(fn);
       expect(params, `${fn} is not defined in database/`).toBeDefined();
+      expect(sql, `${fn} is dropped by a later migration`).not.toMatch(new RegExp(`drop function public\\.${fn}\\(`, 'i'));
       expect(keys.filter((k) => !params!.some((p) => p.name === k)), 'unknown parameters').toEqual([]);
       expect(params!.filter((p) => p.required && !keys.includes(p.name)).map((p) => p.name), 'missing parameters').toEqual([]);
     });

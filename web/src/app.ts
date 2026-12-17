@@ -32,22 +32,40 @@ export interface Ctx {
   run(form: HTMLElement, task: () => Promise<void>): Promise<boolean>;
 }
 
-const NAV: { key: PageKey; label: string; group?: string; when?: (me: Profile, snap: Snapshot) => boolean }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'tickets', label: 'Tickets' },
-  { key: 'tech', label: 'Site work', when: (me) => isManaging(me.role) || me.role === 'technician' },
-  { key: 'manager', label: 'Customer updates', when: (me) => isManaging(me.role) },
-  { key: 'report', label: 'Ticket report' },
-  { key: 'workload', label: 'Team workload' },
-  { key: 'catalogue', label: 'Materials' },
-  { key: 'lists', label: 'Lists' },
-  { key: 'exports', label: 'Reports and export', when: (me) => isManager(me.role) },
-  { key: 'access', label: 'Team access', when: (me) => me.role === 'admin' },
-  { key: 'invoices', label: 'Invoices', group: 'Invoicing', when: (_me, s) => !!s.invoicing },
-  { key: 'approvals', label: 'Approvals', group: 'Invoicing', when: (_me, s) => !!s.invoicing?.rights.approver },
-  { key: 'invoice-settings', label: 'Invoice settings', group: 'Invoicing', when: (_me, s) => !!s.invoicing?.rights.owner },
+type AreaKey = 'desk' | 'invoicing' | 'reports' | 'admin';
+const AREA_NAV: { key: AreaKey; label: string }[] = [
+  { key: 'desk', label: 'Service desk' },
+  { key: 'invoicing', label: 'Invoicing' },
+  { key: 'reports', label: 'Reports' },
+  { key: 'admin', label: 'Admin' },
 ];
 
+/** Pages, grouped into the areas of the left panel; an area's pages show as tabs. */
+const NAV: { key: PageKey; label: string; area: AreaKey; when?: (me: Profile, snap: Snapshot) => boolean }[] = [
+  { key: 'overview', label: 'Overview', area: 'desk' },
+  { key: 'tickets', label: 'Tickets', area: 'desk' },
+  { key: 'tech', label: 'Site work', area: 'desk', when: (me) => isManaging(me.role) || me.role === 'technician' },
+  { key: 'manager', label: 'Customer updates', area: 'desk', when: (me) => isManaging(me.role) },
+  { key: 'report', label: 'Ticket report', area: 'desk' },
+  { key: 'workload', label: 'Team workload', area: 'desk' },
+  { key: 'catalogue', label: 'Materials', area: 'desk' },
+  { key: 'lists', label: 'Lists', area: 'desk' },
+  { key: 'invoices', label: 'Invoices', area: 'invoicing', when: (_me, s) => !!s.invoicing },
+  { key: 'approvals', label: 'Approvals', area: 'invoicing', when: (_me, s) => !!s.invoicing?.rights.approver },
+  { key: 'invoice-settings', label: 'Settings', area: 'invoicing', when: (_me, s) => !!s.invoicing?.rights.owner },
+  { key: 'exports', label: 'Reports and export', area: 'reports', when: (me) => isManager(me.role) },
+  { key: 'access', label: 'Team access', area: 'admin', when: (me) => me.role === 'admin' },
+  { key: 'groups', label: 'Groups', area: 'admin', when: (_me, s) => s.rights.owner },
+];
+
+// The tab last opened in each area, so going back to an area returns there.
+const LAST_TABS = 'ug-last-tabs';
+function lastTabs(): Partial<Record<AreaKey, PageKey>> {
+  try { return JSON.parse(localStorage.getItem(LAST_TABS) ?? '{}'); } catch { return {}; }
+}
+function rememberTab(area: AreaKey, page: PageKey) {
+  try { localStorage.setItem(LAST_TABS, JSON.stringify({ ...lastTabs(), [area]: page })); } catch { /* storage can be unavailable */ }
+}
 
 export function startApp(root: HTMLElement, backend: Backend, opts: { demo: DemoControls | null; authType: string | null; authError: string | null }) {
   let snap: Snapshot | null = null;
@@ -109,15 +127,22 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
     const active = snap!.tickets.filter((t) => !isFinished(t)).length;
     const waiting = snap!.invoicing ? waitingFor(snap!.invoicing, me.id).approvals.length : 0;
     const counts: Partial<Record<PageKey, [number, string]>> = { tickets: [active, 'open'], approvals: [waiting, 'waiting'] };
-    let group = '';
-    const nav = h('nav', { 'aria-label': 'Main' },
-      NAV.filter((n) => !n.when || n.when(me, snap!)).map((n) => {
-        const heading = n.group && n.group !== group ? h('p', { class: 'nav-group' }, n.group) : null;
-        group = n.group ?? group;
-        const c = counts[n.key];
-        return [heading, h('a', { href: '#' + n.key, class: n.key === page ? 'current' : '', 'aria-current': n.key === page ? 'page' : null },
-          n.label, c && c[0] ? h('span', { class: 'count', 'aria-label': `${c[0]} ${c[1]}` }, String(c[0])) : null)];
+    const badge = (c?: [number, string]) => c && c[0] ? h('span', { class: 'count', 'aria-label': `${c[0]} ${c[1]}` }, String(c[0])) : null;
+    const visible = NAV.filter((n) => !n.when || n.when(me, snap!));
+    const area = visible.find((n) => n.key === page)?.area ?? NAV.find((n) => n.key === page)!.area;
+    rememberTab(area, page);
+    const remembered = lastTabs();
+    const nav = h('nav', { 'aria-label': 'Areas' },
+      AREA_NAV.map((a) => {
+        const pages = visible.filter((n) => n.area === a.key);
+        if (!pages.length) return null;
+        const target = pages.find((n) => n.key === remembered[a.key]) ?? pages[0];
+        const areaCount = a.key === 'desk' ? counts.tickets : a.key === 'invoicing' ? counts.approvals : undefined;
+        return h('a', { href: '#' + target.key, class: a.key === area ? 'current' : '', 'aria-current': a.key === area ? 'true' : null }, a.label, badge(areaCount));
       }));
+    const tabsInArea = visible.filter((n) => n.area === area);
+    const tabs = tabsInArea.length > 1 ? h('nav', { class: 'tabs', 'aria-label': `${AREA_NAV.find((a) => a.key === area)!.label} pages` },
+      tabsInArea.map((n) => h('a', { href: '#' + n.key, class: n.key === page ? 'current' : '', 'aria-current': n.key === page ? 'page' : null }, n.label, badge(counts[n.key])))) : null;
     const demoSwitch = opts.demo
       ? field('Viewing as', h('select', { on: { change: (e: Event) => opts.demo!.switchUser((e.target as HTMLSelectElement).value) } },
           opts.demo.users().map((u) => h('option', { value: u.id, selected: u.id === me.id }, `${u.name} (${roleLabel(u.role)})`))))
@@ -134,6 +159,7 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
           h('span', null, h('strong', null, me.name), h('span', null, roleLabel(me.role))),
           opts.demo ? null : h('button', { class: 'ghost', type: 'button', on: { click: signOut } }, 'Sign out'))),
       h('div', { class: 'main' },
+        tabs,
         h('header', { class: 'top' },
           h('div', null, h('h1', null, def.title), def.lede ? h('p', { class: 'lede' }, def.lede) : null),
           h('div', { class: 'top-actions' },

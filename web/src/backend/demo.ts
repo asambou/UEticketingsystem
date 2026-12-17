@@ -8,7 +8,7 @@ import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
 import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
 import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent, CatalogueItem } from '../types';
 
-const KEY = 'ug-service-desk-demo-v5';
+const KEY = 'ug-service-desk-demo-v6';
 
 interface DemoState {
   meId: string;
@@ -161,7 +161,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async requestPasswordReset() {},
     async setOwnPassword() {},
     async load(): Promise<Snapshot> {
-      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data() });
+      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data(), rights: invoicing.rights() });
     },
     async myMembership() { return { role: me().role, active: true }; },
 
@@ -244,6 +244,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     },
     subscribe(onChange) { listeners.add(onChange); return () => listeners.delete(onChange); },
     invoicing: invoicing.api,
+    access: invoicing.access,
     admin: null,
     reset() { s = seedDemo(); changed(); },
     switchUser(id) { if (s.profiles.some((p) => p.id === id)) { s.meId = id; changed(); } },
