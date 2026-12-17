@@ -26,18 +26,18 @@ function functions() {
 
 describe('front end matches the database', () => {
   const fns = functions();
-  const calls = [...client.matchAll(/\b(?:rpc|doc|sb\.rpc)(?:<[^>]+>)?\('(\w+)',\s*\{([^}]*)\}/g)].map((m) => ({
+  const calls = [...client.matchAll(/\b(?:rpc|doc|dealRpc|sb\.rpc)(?:<[^>]+>)?\('(\w+)',\s*\{([^}]*)\}/g)].map((m) => ({
     fn: m[1], keys: [...m[2].matchAll(/(\w+)\s*:/g)].map((k) => k[1]),
   }));
 
   it('finds the calls it is meant to check', () => {
     expect(calls.map((c) => c.fn).sort()).toEqual([
-      'access_overview', 'add_catalogue_item', 'add_ticket_material', 'add_ticket_note', 'admin_update_member', 'cancel_invoice_document',
+      'access_overview', 'add_catalogue_item', 'ask_deal_ok', 'convert_deal_to_proforma', 'mark_deal_lost', 'my_deal_rights', 'review_deal', 'save_deal', 'add_ticket_material', 'add_ticket_note', 'admin_update_member', 'cancel_invoice_document',
       'convert_proforma_to_invoice', 'create_access_group', 'create_ticket', 'energy_mark_invitation_sent', 'energy_set_invitation_release',
       'energy_stage_invitation', 'list_energy_members', 'my_invoice_rights', 'my_rights', 'record_customer_update', 'record_invoice_payment',
       'record_technical_activity', 'review_invoice_document', 'save_invoice_document', 'set_group_member', 'set_group_right',
       'set_invoice_approver', 'set_invoice_stamp', 'submit_invoice_document', 'update_invoice_settings', 'update_ticket',
-    ]);
+    ].sort());
   });
 
   for (const { fn, keys } of calls) {

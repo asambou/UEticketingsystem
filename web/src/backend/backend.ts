@@ -1,5 +1,5 @@
 import type {
-  CustomerUpdate, AccessOverview, Area, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
+  CustomerUpdate, AccessOverview, Area, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
   Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
@@ -47,6 +47,15 @@ export interface Backend {
     /** Owner only. */
     updateSettings(s: InvoiceSettings): Promise<void>;
     setStamp(image: string | null): Promise<void>;
+  };
+
+  deals: {
+    save(id: string, version: number | null, deal: DealDraft, lines: DealLine[], costs: DealCost[]): Promise<Deal>;
+    askOk(id: string, version: number): Promise<Deal>;
+    review(id: string, version: number, approve: boolean, note: string): Promise<Deal>;
+    /** Makes a draft proforma from the deal; returns the proforma. */
+    convert(id: string, version: number, docId: string): Promise<InvoiceDocument>;
+    markLost(id: string, version: number, note: string): Promise<Deal>;
   };
 
   /** Groups: owners only. */

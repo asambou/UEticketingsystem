@@ -114,6 +114,8 @@ export interface Snapshot {
   invoicing: InvoiceData | null;
   /** What the signed-in person's groups allow in each area (migration 012). */
   rights: Rights;
+  /** Sales deals, or null without calculator access (migration 014). */
+  deals: DealData | null;
 }
 
 export interface NewTicket {
@@ -284,3 +286,33 @@ export interface Rights { invoicing: InvoiceLevel; sales_calculator: InvoiceLeve
 export interface AccessGroup { key: string; label: string; rights: Partial<Record<Area, InvoiceLevel>> }
 export interface AccessPerson { id: string; name: string; role: Role; groups: string[]; approver: boolean; owner: boolean; invoicing: InvoiceLevel }
 export interface AccessOverview { groups: AccessGroup[]; people: AccessPerson[] }
+
+// Sales deals (migration 014) ---------------------------------------------------
+export type DealStatus = 'draft' | 'waiting_ok' | 'approved' | 'converted' | 'lost';
+export interface Deal {
+  id: string; number: string; title: string;
+  customer_id: string | null; customer_name: string; customer_phone: string; customer_address: string;
+  quote_date: string; currency: string;
+  target_markup: number; min_markup: number; discount_pct: number; vat_rate: number; tax_mode: 'added' | 'none'; notes: string;
+  status: DealStatus;
+  item_cost: number; extra_cost: number; discount: number; net_sales: number; profit: number; tax: number; customer_total: number;
+  margin_after_costs: number; required_sales: number; decision: string; needs_ok: boolean;
+  prepared_by: string | null; prepared_by_name: string; approved_by: string | null; approved_by_name: string | null; approved_at: string | null;
+  review_note: string; proforma_id: string | null; created_at: string; updated_at: string; version: number;
+}
+export interface DealLine { description: string; qty: number; unit_cost: number; price: number | null; bundle: string }
+export interface DealCost { description: string; qty: number; unit_cost: number }
+export interface DealEvent { id: number; deal_id: string; at: string; actor_id: string | null; actor_name: string; action: string; note: string }
+export interface DealData {
+  level: InvoiceLevel;
+  approver: boolean;
+  deals: Deal[];
+  lines: Record<string, DealLine[]>;
+  costs: Record<string, DealCost[]>;
+  events: DealEvent[];
+}
+export interface DealDraft {
+  title: string; customer_id?: string; customer_name: string; customer_phone: string; customer_address: string;
+  quote_date: string; currency: string; target_markup: number; min_markup: number; discount_pct: number; vat_rate: number;
+  tax_mode: 'added' | 'none'; notes: string;
+}

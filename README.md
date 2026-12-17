@@ -180,3 +180,15 @@ Apply order: `007_finance_runs_tickets.sql`, then `008_invoicing.sql` (it stops 
 
 If the import reader is corrected later, `python3 -I database/import/invoices_from_workbook.py --repair WORKBOOK.xlsx REPAIR.sql` writes SQL that fixes customer details and job titles of the imported documents in place, without touching amounts or lines. Like the import, its output holds customer data and is never committed. The front end works before 008: without it the invoicing section stays hidden.
 
+## Sales deals (migration 014)
+
+Sales, Deal calculator follows the "Sales Deal & Profitability Calculator" workbook. A deal holds item lines (quantity, unit cost, optional unit price, optional invoice bundle) and extra deal costs. The database works out every figure the way `web/src/deals.ts` does; both are tested against a fictional example laid out like the workbook (`web/tests/fixtures/example-deal.json`), whose expected figures come from the workbook's own column formulas.
+
+- Unit price: the price typed, or unit cost x (1 + minimum markup), as the workbook does.
+- Line check: below the minimum markup is BELOW FLOOR, below the target is BELOW TARGET. Lines without a cost (installation, services) are not checked.
+- Decision: ENTER SELLING PRICES, LOSS-MAKING, BELOW MINIMUM - ESCALATE, REVIEW / NEGOTIATE or PROFITABLE - WITHIN TARGET, from the margin after deal costs (profit on no-cost lines excluded, as in the workbook).
+- A loss-making deal, a deal below the minimum, or one with a line below the floor needs a Management OK (owners or the Management group, never the person who prepared it). Saving a deal clears its OK.
+- Make proforma creates a draft proforma with prices only. Lines sharing a bundle name become one line (for example Accessories); the deal's discount becomes the document discount; VAT applies when tax is added to the customer price. It needs invoicing write access as well.
+
+Two places differ from the workbook on purpose: the discount applies to the whole line (the workbook took it off one unit only), and a typed unit price is always per unit (the workbook used it as a line total in one place and a unit price in another).
+

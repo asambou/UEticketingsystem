@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  AccessOverview, CatalogueItem, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
+  AccessOverview, CatalogueItem, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
   InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
@@ -100,6 +100,37 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     return { invoicing, rights: r.data as Rights };
   }
 
+  const DEAL_NUMBERS = ['target_markup', 'min_markup', 'discount_pct', 'vat_rate', 'item_cost', 'extra_cost', 'discount', 'net_sales', 'profit',
+    'tax', 'customer_total', 'margin_after_costs', 'required_sales'] as const;
+  const toDeal = (row: Record<string, unknown>) => {
+    const d = { ...row };
+    for (const k of DEAL_NUMBERS) d[k] = Number(d[k] ?? 0);
+    return d as unknown as Deal;
+  };
+
+  const dealRpc = async (fn: string, args: Record<string, unknown>) => toDeal(await rpc<Record<string, unknown>>(fn, args));
+
+  async function loadDeals(rights: Rights): Promise<DealData | null> {
+    if (rights.sales_calculator === 'none') return null;
+    const [who, deals, lines, costs, events] = await Promise.all([
+      rpc<{ level: InvoiceLevel; approver: boolean }>('my_deal_rights', {}),
+      all<Record<string, unknown>>('sales_deals', '*', 'created_at'),
+      all<DealLine & { deal_id: string; position: number }>('sales_deal_lines', 'deal_id,position,description,qty,unit_cost,price,bundle', 'id'),
+      all<DealCost & { deal_id: string; position: number }>('sales_deal_costs', 'deal_id,position,description,qty,unit_cost', 'id'),
+      all<DealEvent>('sales_deal_events', '*', 'id'),
+    ]);
+    const byDeal = <T extends { deal_id: string; position: number }>(rows: T[], pick: (r: T) => unknown) => {
+      const out: Record<string, unknown[]> = {};
+      for (const r of [...rows].sort((a, b) => a.position - b.position)) (out[r.deal_id] ??= []).push(pick(r));
+      return out;
+    };
+    return {
+      level: who.level, approver: who.approver, deals: deals.map(toDeal), events,
+      lines: byDeal(lines, (l) => ({ description: l.description, qty: Number(l.qty), unit_cost: Number(l.unit_cost), price: l.price === null ? null : Number(l.price), bundle: l.bundle })) as Record<string, DealLine[]>,
+      costs: byDeal(costs, (c) => ({ description: c.description, qty: Number(c.qty), unit_cost: Number(c.unit_cost) })) as Record<string, DealCost[]>,
+    };
+  }
+
   const doc = async (fn: string, args: Record<string, unknown>) => toDocument(await rpc<Record<string, unknown>>(fn, args));
 
   return {
@@ -143,7 +174,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       }
       return {
         me, profiles: everyone, lists, roles: roles.data as StaffRole[],
-        ...(await loadAccess()),
+        ...(await loadAccess().then(async (x) => ({ ...x, deals: await loadDeals(x.rights) }))),
         tickets: tickets.data as Ticket[],
         events: events.data as TicketEvent[],
         materials: (materials.data as MaterialUse[]).map((m) => ({ ...m, qty: Number(m.qty) })),
@@ -169,7 +200,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
     subscribe(onChange) {
       const channel = sb.channel('service-desk');
-      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events']) {
+      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange());
       }
       channel.subscribe();
@@ -186,6 +217,14 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       cancel: (id, version, note) => doc('cancel_invoice_document', { p_id: id, p_version: version, p_note: note }),
       updateSettings: async (s) => { await rpc('update_invoice_settings', { p: s }); },
       setStamp: async (image) => { await rpc('set_invoice_stamp', { p_image: image ?? '' }); },
+    },
+
+    deals: {
+      save: async (id, version, deal, lines, costs) => dealRpc('save_deal', { p_id: id, p_version: version, p_deal: deal, p_lines: lines, p_costs: costs }),
+      askOk: async (id, version) => dealRpc('ask_deal_ok', { p_id: id, p_version: version }),
+      review: async (id, version, approve, note) => dealRpc('review_deal', { p_id: id, p_version: version, p_approve: approve, p_note: note }),
+      convert: (id, version, docId) => doc('convert_deal_to_proforma', { p_id: id, p_version: version, p_doc_id: docId }),
+      markLost: async (id, version, note) => dealRpc('mark_deal_lost', { p_id: id, p_version: version, p_note: note }),
     },
 
     access: {

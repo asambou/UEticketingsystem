@@ -351,5 +351,6 @@ export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, 
       groups: s().groups.filter((g) => (s().members[g.key] ?? []).includes(p.id)).map((g) => g.label),
     };
   }
-  return { api, data, access, rights };
+  const inGroup = (p: Profile, key: string) => (s().members[key] ?? []).includes(p.id);
+  return { api, data, access, rights, areaLevel, inGroup, isOwner: (p: Profile) => p.id === s().ownerId };
 }
