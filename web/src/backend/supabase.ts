@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  AccessOverview, CatalogueItem, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
+  AccessOverview, CatalogueItem, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
   InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
@@ -131,6 +131,19 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     };
   }
 
+  const toEntry = (r: Record<string, unknown>) => ({ ...r, qty: Number(r.qty), unit_price: Number(r.unit_price), amount: Number(r.amount) }) as unknown as SalesEntry;
+  const entryRpc = async (fn: string, args: Record<string, unknown>) => toEntry(await rpc<Record<string, unknown>>(fn, args));
+
+  async function loadSales(rights: Rights): Promise<SalesData | null> {
+    if (rights.sales_report === 'none') return null;
+    const [lines, entries] = await Promise.all([
+      sb.from('sales_business_lines').select('key,label').order('sort'),
+      all<Record<string, unknown>>('sales_entries', '*', 'sale_date'),
+    ]);
+    fail(lines.error);
+    return { level: rights.sales_report, lines: lines.data as { key: string; label: string }[], entries: entries.map(toEntry) };
+  }
+
   const doc = async (fn: string, args: Record<string, unknown>) => toDocument(await rpc<Record<string, unknown>>(fn, args));
 
   return {
@@ -174,7 +187,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       }
       return {
         me, profiles: everyone, lists, roles: roles.data as StaffRole[],
-        ...(await loadAccess().then(async (x) => ({ ...x, deals: await loadDeals(x.rights) }))),
+        ...(await loadAccess().then(async (x) => ({ ...x, deals: await loadDeals(x.rights), sales: await loadSales(x.rights) }))),
         tickets: tickets.data as Ticket[],
         events: events.data as TicketEvent[],
         materials: (materials.data as MaterialUse[]).map((m) => ({ ...m, qty: Number(m.qty) })),
@@ -200,7 +213,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
     subscribe(onChange) {
       const channel = sb.channel('service-desk');
-      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals']) {
+      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals', 'sales_entries']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange());
       }
       channel.subscribe();
@@ -225,6 +238,12 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       review: async (id, version, approve, note) => dealRpc('review_deal', { p_id: id, p_version: version, p_approve: approve, p_note: note }),
       convert: (id, version, docId) => doc('convert_deal_to_proforma', { p_id: id, p_version: version, p_doc_id: docId }),
       markLost: async (id, version, note) => dealRpc('mark_deal_lost', { p_id: id, p_version: version, p_note: note }),
+    },
+
+    sales: {
+      add: (id, e) => entryRpc('add_sales_entry', { p_id: id, p_line: e.line_key, p_date: e.sale_date, p_customer: e.customer, p_item: e.item,
+        p_qty: e.qty, p_unit_price: e.unit_price, p_currency: e.currency, p_note: e.note }),
+      cancel: (id, reason) => entryRpc('cancel_sales_entry', { p_id: id, p_reason: reason }),
     },
 
     access: {

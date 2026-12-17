@@ -116,6 +116,8 @@ export interface Snapshot {
   rights: Rights;
   /** Sales deals, or null without calculator access (migration 014). */
   deals: DealData | null;
+  /** Weekly sales report data, or null without report access (migration 015). */
+  sales: SalesData | null;
 }
 
 export interface NewTicket {
@@ -232,6 +234,8 @@ export interface InvoiceDocument {
   updated_at: string;
   version: number;
   legacy_source: { sheet?: string; heading?: string; excel?: [string, number][]; warnings?: string[] } | null;
+  /** Imported documents only: the status the workbook's Invoice Tracker gave them. */
+  workbook_status?: string | null;
 }
 export interface InvoiceEvent {
   id: number;
@@ -316,3 +320,12 @@ export interface DealDraft {
   quote_date: string; currency: string; target_markup: number; min_markup: number; discount_pct: number; vat_rate: number;
   tax_mode: 'added' | 'none'; notes: string;
 }
+
+// Weekly sales report (migration 015) --------------------------------------------
+export interface SalesEntry {
+  id: string; line_key: string; sale_date: string; customer: string; item: string; qty: number; unit_price: number; amount: number;
+  currency: string; note: string; recorded_by: string | null; recorded_by_name: string; created_at: string;
+  cancelled: boolean; cancelled_reason: string; cancelled_by_name: string | null;
+}
+export interface SalesData { level: InvoiceLevel; lines: { key: string; label: string }[]; entries: SalesEntry[] }
+export interface NewSalesEntry { line_key: string; sale_date: string; customer: string; item: string; qty: number; unit_price: number; currency: string; note: string }
