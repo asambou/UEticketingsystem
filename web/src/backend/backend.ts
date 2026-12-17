@@ -1,5 +1,5 @@
 import type {
-  CustomerUpdate, AccessOverview, Area, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
+  CustomerUpdate, AccessOverview, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
   Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
@@ -56,6 +56,11 @@ export interface Backend {
     /** Makes a draft proforma from the deal; returns the proforma. */
     convert(id: string, version: number, docId: string): Promise<InvoiceDocument>;
     markLost(id: string, version: number, note: string): Promise<Deal>;
+  };
+
+  sales: {
+    add(id: string, e: NewSalesEntry): Promise<SalesEntry>;
+    cancel(id: string, reason: string): Promise<SalesEntry>;
   };
 
   /** Groups: owners only. */

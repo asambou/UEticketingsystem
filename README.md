@@ -192,3 +192,14 @@ Sales, Deal calculator follows the "Sales Deal & Profitability Calculator" workb
 
 Two places differ from the workbook on purpose: the discount applies to the whole line (the workbook took it off one unit only), and a typed unit price is always per unit (the workbook used it as a line total in one place and a unit price in another).
 
+## Weekly sales report (migration 015)
+
+Sales, Weekly report replaces the cash sales sheets, the Invoice Tracker and the credit sales ageing of the Weekly Sales Report workbook.
+
+- Cash sales book: one row per sale with business line (Commodities, Nyamannari, Energy), date, customer, item, quantity and unit price. The report adds them by week (days 1 to 7, 8 to 14, 15 to 21, 22 to the end of the month) and month. A wrong row is cancelled with a reason, never deleted.
+- Invoice tracker: every proforma and invoice issued in the month with its status in the tracker's words (not sent, awaiting confirmation, confirmed, awaiting payment, part paid, paid, cancelled), worked out from invoicing. Imported workbook documents keep the status the workbook tracker gave them (`workbook_status`).
+- What customers owe: approved invoices not fully paid, and imported ones the tracker marks unpaid, by customer and age (1 to 30, 31 to 60, 61 to 90, over 90 days from the invoice date), per currency.
+- Access: the sales_report area of the groups; the tracker and ageing also need invoice access.
+
+`database/import/weekly_report_from_workbook.py` writes private SQL (never committed) that brings in the workbook's cash sales rows and sets the tracker status and amount paid on the imported invoices. It matches by invoice number (SLI20260101 and SLI2026101 count as the same) and by total or sub total; a different amount is accepted only when the number is unique on both sides. Rows it cannot match are counted, not guessed.
+

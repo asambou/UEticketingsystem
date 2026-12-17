@@ -55,6 +55,7 @@ const NAV: { key: PageKey; label: string; area: AreaKey; when?: (me: Profile, sn
   { key: 'approvals', label: 'Approvals', area: 'invoicing', when: (_me, s) => !!s.invoicing?.rights.approver },
   { key: 'invoice-settings', label: 'Settings', area: 'invoicing', when: (_me, s) => !!s.invoicing?.rights.owner },
   { key: 'deals', label: 'Deal calculator', area: 'sales', when: (_me, s) => !!s.deals },
+  { key: 'weekly', label: 'Weekly report', area: 'sales', when: (_me, s) => !!s.sales },
   { key: 'exports', label: 'Reports and export', area: 'reports', when: (me) => isManager(me.role) },
   { key: 'access', label: 'Team access', area: 'admin', when: (me) => me.role === 'admin' },
   { key: 'groups', label: 'Groups', area: 'admin', when: (_me, s) => s.rights.owner },

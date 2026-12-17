@@ -372,6 +372,30 @@ td.late { color: var(--magenta); font-weight: 650; }
 .deal-actions { flex-wrap: wrap; gap: 10px; }
 .deal-sheet .doc-history { margin: 18px 24px; }
 
+/* Weekly sales report ---------------------------------------------------- */
+.weekly-tools { align-items: flex-end; }
+.field.inline { display: flex; flex-direction: column; gap: 4px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.stat-label { font-size: 0.84rem; color: var(--ink-2); }
+.stat strong { font-size: 1.35rem; font-stretch: 85%; font-variant-numeric: tabular-nums; }
+.weeks tfoot th, .weeks tfoot td, .ageing tfoot th, .ageing tfoot td { font-weight: 650; border-top: 2px solid var(--line-2); }
+td.strong { font-weight: 650; }
+.ageing caption { text-align: left; font-weight: 650; padding: 4px 0 8px; }
+.ageing { margin-bottom: 16px; }
+.add-sale { margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.line-detail { margin-top: 10px; }
+.line-detail summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+tr.cancelled td { color: var(--ink-2); text-decoration: line-through; }
+tr.cancelled td .sub { text-decoration: none; }
+.track { font-size: 0.84rem; font-weight: 600; white-space: nowrap; }
+.t-paid, .t-confirmed { color: var(--green); }
+.t-awaiting-payment, .t-part-paid { color: #9a6412; }
+.t-not-interested, .t-cancelled { color: var(--ink-2); }
+.t-not-sent { color: var(--magenta); }
+.print-only { display: none; }
+@media print { .print-only { display: block; } .line-detail { display: none; } .add-sale { display: none; } }
+
 /* Invoicing ------------------------------------------------------------- */
 .nav-group { margin: 14px 10px 4px; font-size: 0.8rem; font-weight: 650; color: var(--ink-2); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
