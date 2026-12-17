@@ -203,3 +203,9 @@ Sales, Weekly report replaces the cash sales sheets, the Invoice Tracker and the
 
 `database/import/weekly_report_from_workbook.py` writes private SQL (never committed) that brings in the workbook's cash sales rows and sets the tracker status and amount paid on the imported invoices. It matches by invoice number (SLI20260101 and SLI2026101 count as the same) together with the total or sub total. A number alone is not accepted, because the two workbooks sometimes number the same job differently. Rows it cannot match are counted, not guessed.
 
+
+## Contracts and debts (migration 017)
+
+Weekly report part 2, the "Contracts and debts" tab under Sales: NAWEC O&M spare parts, monthly O&M, tenders and old debts. Each row is owed in one currency with one running paid total, as the workbook keeps them; the balance and the totals per currency are worked out. NAWEC rows carry a delivery status; monthly O&M rows carry the euro amount next to the GMD amount; old debts carry quantity, unit price and Commodities or Oil. Every change is kept with the old and new figures (sales_account_events). A wrong row is cancelled with a reason, never deleted. Access follows the sales_report area of the groups.
+
+To bring in the existing sheets, run `python3 -I database/import/registers_from_workbook.py WORKBOOK.xlsx OUTPUT.sql` with OUTPUT outside the repository, then run OUTPUT once in the SQL Editor after migration 017. Re-running it skips rows already imported.

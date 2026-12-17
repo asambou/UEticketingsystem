@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './backend';
 import { ConflictError, NotMemberError } from './backend';
 import type {
-  AccessOverview, CatalogueItem, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
+  AccessOverview, CatalogueItem, SalesAccount, SalesAccountEvent, SalesData, SalesEntry, Deal, DealCost, DealData, DealEvent, DealLine, InvoiceLevel, DirectoryEntry, InvoiceCustomer, InvoiceData, InvoiceDocument, InvoiceEvent, InvoiceLine, InvoiceRights, Rights,
   InvoiceSettings, Lists, MaterialUse, Member, Profile, QueueEntry, Release, Snapshot, StaffRole, Ticket, TicketEvent,
 } from '../types';
 
@@ -133,15 +133,21 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
   const toEntry = (r: Record<string, unknown>) => ({ ...r, qty: Number(r.qty), unit_price: Number(r.unit_price), amount: Number(r.amount) }) as unknown as SalesEntry;
   const entryRpc = async (fn: string, args: Record<string, unknown>) => toEntry(await rpc<Record<string, unknown>>(fn, args));
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const toAccount = (r: Record<string, unknown>) => ({ ...r, qty: num(r.qty), unit_price: num(r.unit_price), amount: Number(r.amount),
+    fx_amount: num(r.fx_amount), paid: Number(r.paid) }) as unknown as SalesAccount;
+  const accountRpc = async (fn: string, args: Record<string, unknown>) => toAccount(await rpc<Record<string, unknown>>(fn, args));
 
   async function loadSales(rights: Rights): Promise<SalesData | null> {
     if (rights.sales_report === 'none') return null;
-    const [lines, entries] = await Promise.all([
+    const [lines, entries, accounts, accountEvents] = await Promise.all([
       sb.from('sales_business_lines').select('key,label').order('sort'),
       all<Record<string, unknown>>('sales_entries', '*', 'sale_date'),
+      all<Record<string, unknown>>('sales_accounts', '*', 'created_at'),
+      all<SalesAccountEvent>('sales_account_events', '*', 'id'),
     ]);
     fail(lines.error);
-    return { level: rights.sales_report, lines: lines.data as { key: string; label: string }[], entries: entries.map(toEntry) };
+    return { level: rights.sales_report, lines: lines.data as { key: string; label: string }[], entries: entries.map(toEntry), accounts: accounts.map(toAccount), accountEvents };
   }
 
   const doc = async (fn: string, args: Record<string, unknown>) => toDocument(await rpc<Record<string, unknown>>(fn, args));
@@ -213,7 +219,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
 
     subscribe(onChange) {
       const channel = sb.channel('service-desk');
-      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals', 'sales_entries']) {
+      for (const table of ['tickets', 'ticket_events', 'ticket_materials', 'invoice_documents', 'invoice_events', 'sales_deals', 'sales_entries', 'sales_accounts']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange());
       }
       channel.subscribe();
@@ -244,6 +250,8 @@ export function liveBackend(url: string, publishableKey: string): Backend {
       add: (id, e) => entryRpc('add_sales_entry', { p_id: id, p_line: e.line_key, p_date: e.sale_date, p_customer: e.customer, p_item: e.item,
         p_qty: e.qty, p_unit_price: e.unit_price, p_currency: e.currency, p_note: e.note }),
       cancel: (id, reason) => entryRpc('cancel_sales_entry', { p_id: id, p_reason: reason }),
+      saveAccount: (id, version, row) => accountRpc('save_sales_account', { p_id: id, p_version: version, p_row: row }),
+      cancelAccount: (id, version, reason) => accountRpc('cancel_sales_account', { p_id: id, p_version: version, p_reason: reason }),
     },
 
     access: {

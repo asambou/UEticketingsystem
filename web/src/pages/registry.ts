@@ -11,9 +11,10 @@ import { approvalsPage, invoicesPage, invoiceSettingsPage } from './invoices';
 import { groupsPage } from './groups';
 import { dealsPage } from './deals';
 import { weeklyPage } from './weekly';
+import { registersPage } from './registers';
 
 export type PageKey = 'overview' | 'tickets' | 'tech' | 'manager' | 'report' | 'workload' | 'catalogue' | 'lists' | 'exports' | 'access'
-  | 'invoices' | 'approvals' | 'invoice-settings' | 'groups' | 'deals' | 'weekly';
+  | 'invoices' | 'approvals' | 'invoice-settings' | 'groups' | 'deals' | 'weekly' | 'registers';
 
 export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: Ctx): HTMLElement; allowed?(me: Profile, snap: Snapshot): boolean }> = {
   overview: { title: 'Overview', render: overviewPage },
@@ -31,5 +32,6 @@ export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: 
   'invoice-settings': { title: 'Invoice settings', lede: 'Letterhead, bank details and stamp.', render: invoiceSettingsPage, allowed: (_me, s) => !!s.invoicing?.rights.owner },
   deals: { title: 'Deal calculator', lede: 'Cost a deal, check its margin, and turn it into a proforma.', render: dealsPage, allowed: (_me, s) => !!s.deals },
   weekly: { title: 'Weekly sales report', lede: 'Cash sales by week, the invoice tracker, and what customers owe.', render: weeklyPage, allowed: (_me, s) => !!s.sales },
+  registers: { title: 'Contracts and debts', lede: 'NAWEC O&M spare parts, monthly O&M, tenders and old debts: what is owed, what is paid, and what is left.', render: registersPage, allowed: (_me, s) => !!s.sales },
   groups: { title: 'Groups', lede: 'What each group can use, who is in it, and who approves invoices.', render: groupsPage, allowed: (_me, s) => s.rights.owner },
 };

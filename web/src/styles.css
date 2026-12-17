@@ -501,3 +501,9 @@ button.icon { min-width: 36px; padding: 0 8px; }
   @page { size: A4; margin: 0; }
   body.print-doc #print-root { padding: 14mm 14mm 12mm; }
 }
+
+/* Contracts and debts (weekly report part 2) */
+.register-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.register-totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
+.account-dialog { width: min(46rem, 96vw); }
+.account-dialog .history ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.9em; }
