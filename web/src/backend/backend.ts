@@ -1,5 +1,5 @@
 import type {
-  CustomerUpdate, AccessOverview, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
+  CustomerUpdate, AccessOverview, SalesAccount, SalesAccountInput, Area, NewSalesEntry, SalesEntry, Deal, DealCost, DealDraft, DealLine, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
   Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
@@ -61,6 +61,9 @@ export interface Backend {
   sales: {
     add(id: string, e: NewSalesEntry): Promise<SalesEntry>;
     cancel(id: string, reason: string): Promise<SalesEntry>;
+    /** NAWEC spares, monthly O&M, tenders, old debts. version null adds a row. */
+    saveAccount(id: string, version: number | null, row: SalesAccountInput): Promise<SalesAccount>;
+    cancelAccount(id: string, version: number, reason: string): Promise<SalesAccount>;
   };
 
   /** Groups: owners only. */

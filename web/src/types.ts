@@ -327,5 +327,18 @@ export interface SalesEntry {
   currency: string; note: string; recorded_by: string | null; recorded_by_name: string; created_at: string;
   cancelled: boolean; cancelled_reason: string; cancelled_by_name: string | null;
 }
-export interface SalesData { level: InvoiceLevel; lines: { key: string; label: string }[]; entries: SalesEntry[] }
+export interface SalesData { level: InvoiceLevel; lines: { key: string; label: string }[]; entries: SalesEntry[]; accounts: SalesAccount[]; accountEvents: SalesAccountEvent[] }
+
+// Weekly report part 2 (migration 017) -------------------------------------------
+export type Register = 'nawec_spares' | 'monthly_om' | 'tenders' | 'old_debts';
+export interface SalesAccountInput {
+  register: Register; entry_date: string | null; reference: string; customer: string; description: string; category: string;
+  qty: number | null; unit_price: number | null; amount: number; currency: string; fx_amount: number | null; fx_currency: string | null;
+  paid: number; status: string; note: string;
+}
+export interface SalesAccount extends SalesAccountInput {
+  id: string; version: number; recorded_by_name: string; created_at: string; updated_by_name: string | null; updated_at: string | null;
+  cancelled: boolean; cancelled_reason: string;
+}
+export interface SalesAccountEvent { id: number; account_id: string; at: string; by_name: string; action: 'added' | 'changed' | 'cancelled'; before: Record<string, unknown> | null; after: Record<string, unknown> | null }
 export interface NewSalesEntry { line_key: string; sale_date: string; customer: string; item: string; qty: number; unit_price: number; currency: string; note: string }

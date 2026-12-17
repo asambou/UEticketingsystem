@@ -75,3 +75,34 @@ describe('weekly report page', () => {
     await tick(300);
   });
 });
+
+import { balance, registerRows, registerTotals, checkAccount } from '../src/registers';
+import type { SalesAccount } from '../src/types';
+
+const acc = (over: Partial<SalesAccount>) => ({ id: 'a', register: 'nawec_spares', entry_date: '2026-12-01', reference: '', customer: '', description: 'x', category: '',
+  qty: null, unit_price: null, amount: 100, currency: 'GMD', fx_amount: null, fx_currency: null, paid: 0, status: '', note: '', version: 1,
+  recorded_by_name: 'A', created_at: '2026-12-01', updated_by_name: null, updated_at: null, cancelled: false, cancelled_reason: '', ...over } as SalesAccount);
+
+describe('contracts and debts registers', () => {
+  it('totals each currency, leaving out cancelled rows', () => {
+    const t = registerTotals([acc({ amount: 1000.5, paid: 400 }), acc({ amount: 200, currency: 'EUR', paid: 200 }), acc({ amount: 999, cancelled: true }), acc({ amount: 50 })]);
+    expect(t).toEqual([{ currency: 'GMD', amount: 1050.5, paid: 400, balance: 650.5 }, { currency: 'EUR', amount: 200, paid: 200, balance: 0 }]);
+    expect(balance(acc({ amount: 10, paid: 12 }))).toBe(-2);
+  });
+
+  it('lists open balances first and keeps registers and categories apart', () => {
+    const rows = [acc({ id: 'paid', paid: 100 }), acc({ id: 'open' }), acc({ id: 'gone', cancelled: true }), acc({ id: 'other', register: 'tenders' }),
+      acc({ id: 'oil', register: 'old_debts', category: 'Oil' }), acc({ id: 'sugar', register: 'old_debts', category: 'Commodities' })];
+    expect(registerRows(rows, 'nawec_spares').map((r) => r.id)).toEqual(['open', 'paid', 'gone']);
+    expect(registerRows(rows, 'old_debts', 'Oil').map((r) => r.id)).toEqual(['oil']);
+  });
+
+  it('applies the database rules', () => {
+    const base = acc({});
+    expect(checkAccount({ ...base, register: 'old_debts', qty: 10, unit_price: 2250, amount: 1 }).amount).toBe(22500);
+    expect(() => checkAccount({ ...base, description: ' ' })).toThrow(/Describe/);
+    expect(() => checkAccount({ ...base, fx_amount: 5 })).toThrow(/both/);
+    expect(() => checkAccount({ ...base, register: 'other' as never })).toThrow(/register/);
+  });
+});
+

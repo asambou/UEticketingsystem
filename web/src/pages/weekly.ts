@@ -133,15 +133,15 @@ function ageingSection(ctx: Ctx, groups: ReturnType<typeof ageing>) {
     groups.length ? h('p', { class: 'small' }, 'To record a payment, open the invoice in Invoicing and choose Record payment.') : null);
 }
 
-/** Asks why a sale is cancelled; resolves null when the dialog is closed. */
-function askReason(): Promise<string | null> {
+/** Asks why something is cancelled; resolves null when the dialog is closed. */
+export function askReason(title = 'Cancel a sale', text = 'The sale stays listed, marked cancelled, and is no longer counted.', confirm = 'Cancel the sale'): Promise<string | null> {
   return new Promise((resolve) => {
-    const dlg = h('dialog', { class: 'small-dialog', 'aria-label': 'Cancel a sale' });
+    const dlg = h('dialog', { class: 'small-dialog', 'aria-label': title });
     const input = h('textarea', { rows: 2, maxlength: 500, required: true });
     let result: string | null = null;
     const form: HTMLFormElement = h('form', { on: { submit: (e: Event) => { e.preventDefault(); result = input.value.trim(); if (result) dlg.close(); } } },
-      h('h2', null, 'Cancel a sale'), h('p', null, 'The sale stays listed, marked cancelled, and is no longer counted.'), field('Reason', input),
-      h('div', { class: 'row' }, h('button', { class: 'primary', type: 'submit' }, 'Cancel the sale'), h('button', { class: 'ghost', type: 'button', on: { click: () => dlg.close() } }, 'Keep it')));
+      h('h2', null, title), h('p', null, text), field('Reason', input),
+      h('div', { class: 'row' }, h('button', { class: 'primary', type: 'submit' }, confirm), h('button', { class: 'ghost', type: 'button', on: { click: () => dlg.close() } }, 'Keep it')));
     dlg.append(form);
     dlg.addEventListener('close', () => { dlg.remove(); resolve(result || null); });
     document.body.append(dlg);
