@@ -40,8 +40,11 @@ run database/test/v3/20_finance.sql
 run database/test/v4/00_invoice_people.sql
 run database/migrations/008_invoicing.sql
 run database/test/v4/10_invoicing.sql
+run database/test/v4/15_alex.sql
+run database/migrations/009_invoice_owners.sql
+run database/test/v4/20_owners.sql
 for m in database/migrations/*.sql; do
-  case "$m" in */00[2-8]_*) ;; *) run "$m" ;; esac
+  case "$m" in */00[2-9]_*) ;; *) run "$m" ;; esac
 done
 echo "== abort check"
 bash database/test/abort_check.sh "${DB}_abort"

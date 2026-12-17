@@ -157,7 +157,7 @@ Apply order: run `006_staff_roles.sql` in the SQL Editor, then redeploy the `ene
 
 Proforma invoices, invoices and receipts live in the same app, under Invoicing in the sidebar. The section appears only for people with invoicing access.
 
-- Owner: Abdoulie Sallah (asallah@uniquegroupe.com). Only he gives access (read, or read and write) to staff whose role is eligible, and chooses who else approves. He also sets the letterhead, the bank details printed per currency, and uploads the stamp.
+- Owners: Abdoulie Sallah (asallah@uniquegroupe.com) and, since migration 009, Alex Sambou (asambou@unique.gm, developer). Only owners give access (read, or read and write) to staff whose role is eligible, and chooses who else approves. Owners also set the letterhead, the bank details printed per currency, and upload the stamp. Owners cannot approve documents they prepared either.
 - Flow: draft, submit for approval, then an approver approves and stamps it or returns it with a reason. Nobody approves a document they prepared. An approved proforma converts to a draft invoice; payments on an approved invoice are drafted as receipts and count once an approver stamps them. The invoice is marked paid when approved receipts cover the total.
 - Totals are calculated by the database (line = quantity x price; discount as an amount or a percentage; VAT on the discounted amount). Nothing is deleted: cancelling keeps the document and its number.
 - Numbers: `SLI<year><nnn>` for proformas and invoices (one series, as in the workbook) and `RCT<year><nnn>` for receipts. New numbers skip any number already used.
@@ -173,5 +173,5 @@ The output contains customer data. Write it outside this repository and never co
 
 It also writes `import_invoices-part1.sql` and onwards, small enough to paste into the SQL Editor. Run them in order after migration 008. Every statement skips rows that already exist, so a part can be re-run.
 
-Apply order: `007_finance_runs_tickets.sql`, then `008_invoicing.sql` (it stops if Abdoulie has no staff profile), then the private import parts. The front end works before 008: without it the invoicing section stays hidden.
+Apply order: `007_finance_runs_tickets.sql`, then `008_invoicing.sql` (it stops if Abdoulie has no staff profile), then the private import parts, then `009_invoice_owners.sql`. The front end works before 008: without it the invoicing section stays hidden.
 
