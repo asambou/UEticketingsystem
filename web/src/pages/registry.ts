@@ -1,5 +1,5 @@
 import type { Ctx } from '../app';
-import { isManaging } from '../domain';
+import { isManaging, isManager } from '../domain';
 import type { Profile, Snapshot } from '../types';
 import { overviewPage } from './overview';
 import { ticketsPage } from './tickets';
@@ -20,8 +20,8 @@ export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: 
   report: { title: 'Ticket report', lede: 'The full record of one request, ready to print or save as PDF.', render: reportPage },
   workload: { title: 'Team workload', lede: 'Open tickets per person, so work can be shared fairly.', render: workloadPage },
   catalogue: { title: 'Materials', lede: 'The standard parts and units used on tickets.', render: cataloguePage },
-  lists: { title: 'Lists', lede: 'The choices offered in forms, and the original workbook directory.', render: listsPage },
-  exports: { title: 'Reports and export', render: exportsPage },
+  lists: { title: 'Lists', lede: 'The choices offered in forms.', render: listsPage },
+  exports: { title: 'Reports and export', render: exportsPage, allowed: (me) => isManager(me.role) },
   access: { title: 'Team access', lede: 'Who can sign in, and what they can do.', render: accessPage, allowed: (me) => me.role === 'admin' },
   invoices: { title: 'Invoices', lede: 'Proforma invoices, invoices and receipts, newest first.', render: invoicesPage, allowed: (_me, s) => !!s.invoicing },
   approvals: { title: 'Approvals', lede: 'Documents waiting to be checked and stamped.', render: approvalsPage, allowed: (_me, s) => !!s.invoicing?.rights.approver },

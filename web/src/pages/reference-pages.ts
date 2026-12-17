@@ -1,4 +1,5 @@
-import { h, field } from '../dom';
+import { h, field, options, formValues } from '../dom';
+import { listValues } from '../domain';
 import { STAGES, emptyFilter, fullExport, initials, isFinished, isOverdue, stageOf, ticketsCsv, today } from '../domain';
 import type { Ctx } from '../app';
 
@@ -34,7 +35,7 @@ export function cataloguePage(ctx: Ctx) {
   return h('div', { class: 'panel' },
     h('form', { class: 'filters', role: 'search', on: { submit: (e: Event) => e.preventDefault() } },
       field('Find a material', h('input', { type: 'search', on: { input: (e: Event) => draw((e.target as HTMLInputElement).value) } }))),
-    h('p', { class: 'panel-note' }, `${ctx.snap.catalogue.length} standard items. Record usage from a ticket.`),
+    h('p', { class: 'panel-note' }, `${ctx.snap.catalogue.length} standard items. Record usage from a ticket; add a new item with Add material.`),
     h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Material'), h('th', { scope: 'col' }, 'Unit'))), body)));
 }
 
@@ -46,12 +47,6 @@ const LIST_NAMES: Record<string, string> = {
 export function listsPage(ctx: Ctx) {
   const { snap } = ctx;
   return h('div', null,
-    snap.directory.length ? h('section', { class: 'panel' },
-      h('h2', null, 'Original staff directory'),
-      h('p', { class: 'panel-note' }, 'From the workbook. Being listed here does not give anyone access; access is approved in Team access.'),
-      h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, ['Name', 'Email', 'Workbook role', 'Active in workbook', 'Notes'].map((c) => h('th', { scope: 'col' }, c)))),
-        h('tbody', null, snap.directory.map((d) => h('tr', null, h('td', null, d.name), h('td', null, d.email), h('td', null, d.source_role), h('td', null, d.source_active ? 'Yes' : 'No'), h('td', null, d.notes))))))) : null,
     h('div', { class: 'lists' }, Object.entries(snap.lists).map(([key, vals]) =>
       h('section', { class: 'panel' },
         h('h2', null, LIST_NAMES[key] ?? key),
@@ -89,4 +84,27 @@ export function exportsPage(ctx: Ctx) {
         h('h2', null, 'Demo data'),
         h('p', null, 'Put the fictional tickets back the way they started. This removes your demo changes.'),
         h('button', { type: 'button', class: 'ghost', on: { click: () => { if (confirm('Reset the demo tickets?')) { ctx.demo!.reset(); ctx.toast('Demo reset.'); } } } }, 'Reset demo')) : null));
+}
+
+export function openAddMaterialDialog(ctx: Ctx) {
+  const dlg = h('dialog', { class: 'small-dialog', 'aria-labelledby': 'mat-h' });
+  dlg.addEventListener('close', () => dlg.remove());
+  const form: HTMLFormElement = h('form', { on: { submit: (e: Event) => {
+    e.preventDefault();
+    const f = formValues(form);
+    void ctx.run(form, async () => {
+      await ctx.backend.addCatalogueItem(f.name, f.unit);
+      dlg.close();
+      ctx.toast(`${f.name.trim()} added to the materials list.`);
+      await ctx.refresh();
+    });
+  } } },
+    h('h2', { id: 'mat-h' }, 'Add material'),
+    h('p', null, 'New items appear in the list straight away and can be recorded on tickets and added to invoices.'),
+    field('Material name', h('input', { name: 'name', required: true, minlength: 2, maxlength: 120, placeholder: 'For example: Lithium battery 15kWh' })),
+    field('Unit', h('select', { name: 'unit', required: true }, options(listValues(ctx.snap.lists, 'unit'), 'Unit'))),
+    h('div', { class: 'row' }, h('button', { class: 'primary', type: 'submit' }, 'Add material'), h('button', { class: 'ghost', type: 'button', on: { click: () => dlg.close() } }, 'Cancel')));
+  dlg.append(form);
+  document.body.append(dlg);
+  dlg.showModal();
 }

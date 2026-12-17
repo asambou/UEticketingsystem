@@ -179,3 +179,43 @@ describe('invoicing screens', () => {
     expect(document.querySelector('dialog.doc-sheet .paper')?.textContent).toContain('Brand New Customer');
   });
 });
+
+describe('page actions and access', () => {
+  let backend: ReturnType<typeof demoBackend>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    localStorage.clear();
+    location.hash = '';
+    backend = demoBackend(localStorage);
+    startApp(document.getElementById('app')!, backend, { demo: backend, authType: null, authError: null });
+    await tick();
+  });
+  const go = async (hash: string) => { location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); await tick(60); };
+  const topButtons = () => [...document.querySelectorAll('.top-actions button')].map((b) => b.textContent);
+
+  it('shows New ticket only on ticket pages and Add material on Materials', async () => {
+    await go('tickets');
+    expect(topButtons()).toContain('New ticket');
+    await go('lists');
+    expect(topButtons()).not.toContain('New ticket');
+    expect(document.body.textContent).not.toContain('Original staff directory');
+    await go('catalogue');
+    expect(topButtons()).toEqual(['Add material']);
+    (document.querySelector('.top-actions button') as HTMLButtonElement).click();
+    const form = document.querySelector('dialog.small-dialog form') as HTMLFormElement;
+    (form.querySelector('[name=name]') as HTMLInputElement).value = 'Demo cable 99mm';
+    form.requestSubmit();
+    await tick(400);
+    expect((await backend.load()).catalogue.some((m) => m.name === 'Demo cable 99mm')).toBe(true);
+  });
+
+  it('keeps Reports and export for managers and administrators', async () => {
+    backend.switchUser('demo-sales');
+    await tick(500);
+    expect([...document.querySelectorAll('.rail nav a')].map((a) => a.textContent).join('|')).not.toContain('Reports and export');
+    await go('exports');
+    expect(location.hash).toBe('#overview');
+    backend.switchUser('demo-ops');
+    await tick(500);
+  });
+});

@@ -1,11 +1,15 @@
 import { h, clear, field, formValues } from './dom';
 import type { Backend } from './backend/backend';
 import { ConflictError, NotMemberError } from './backend/backend';
-import { configureRoles, emptyFilter, initials, isFinished, isManaging, roleLabel, today, type Filter } from './domain';
+import { configureRoles, emptyFilter, initials, isFinished, isManaging, roleLabel, today, type Filter, isManager } from './domain';
 import type { Profile, Snapshot } from './types';
 import { PAGES, type PageKey } from './pages/registry';
 import { openTicketDialog, openNewTicketDialog } from './pages/ticket-dialog';
 import { waitingFor } from './invoicing';
+import { openAddMaterialDialog } from './pages/reference-pages';
+
+/** Pages where staff start tickets; other pages have their own main action. */
+const TICKET_PAGES: PageKey[] = ['overview', 'tickets', 'tech', 'manager'];
 import markUrl from './assets/unique-group-mark.png';
 import logoUrl from './assets/unique-group-logo.png';
 
@@ -37,7 +41,7 @@ const NAV: { key: PageKey; label: string; group?: string; when?: (me: Profile, s
   { key: 'workload', label: 'Team workload' },
   { key: 'catalogue', label: 'Materials' },
   { key: 'lists', label: 'Lists' },
-  { key: 'exports', label: 'Reports and export' },
+  { key: 'exports', label: 'Reports and export', when: (me) => isManager(me.role) },
   { key: 'access', label: 'Team access', when: (me) => me.role === 'admin' },
   { key: 'invoices', label: 'Invoices', group: 'Invoicing', when: (_me, s) => !!s.invoicing },
   { key: 'approvals', label: 'Approvals', group: 'Invoicing', when: (_me, s) => !!s.invoicing?.rights.approver },
@@ -134,7 +138,8 @@ export function startApp(root: HTMLElement, backend: Backend, opts: { demo: Demo
           h('div', null, h('h1', null, def.title), def.lede ? h('p', { class: 'lede' }, def.lede) : null),
           h('div', { class: 'top-actions' },
             demoSwitch,
-            isManaging(me.role) ? h('button', { class: 'primary', type: 'button', on: { click: () => openNewTicketDialog(ctx()) } }, 'New ticket') : null)),
+            isManaging(me.role) && TICKET_PAGES.includes(page) ? h('button', { class: 'primary', type: 'button', on: { click: () => openNewTicketDialog(ctx()) } }, 'New ticket') : null,
+            isManaging(me.role) && page === 'catalogue' ? h('button', { class: 'primary', type: 'button', on: { click: () => openAddMaterialDialog(ctx()) } }, 'Add material') : null)),
         opts.demo ? h('p', { class: 'banner demo' }, 'Demo with fictional tickets. Changes stay in this browser only and are never shared. ', h('a', { href: './' }, 'Go to the staff workspace')) : null,
         h('main', { id: 'page', tabindex: '-1' }, content)));
   }

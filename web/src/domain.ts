@@ -15,6 +15,8 @@ export function configureRoles(roles: StaffRole[]) {
 /** True for roles that create, assign and close tickets. */
 export const isManaging = (role: Role | undefined) => !!role && runsTickets.has(role);
 export const roleLabel = (role: Role) => roleLabels[role] ?? role;
+/** Managers and administrators: reports and exports. */
+export const isManager = (role: Role | undefined) => role === 'admin' || role === 'manager';
 export const isFinished = (t: Ticket) => FINISHED.includes(t.status);
 
 /** Today's date (YYYY-MM-DD) in The Gambia, whatever the device clock zone. */

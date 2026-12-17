@@ -8,3 +8,5 @@ _site/
 import_invoices*.sql
 report.json
 private/
+__pycache__/
+*.pyc

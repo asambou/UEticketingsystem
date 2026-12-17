@@ -402,6 +402,9 @@ button.icon { min-width: 36px; padding: 0 8px; }
 .edit-sheet .items.edit td:nth-child(4) { width: 14%; }
 .edit-sheet .items.edit td:nth-child(5) { width: 14%; }
 .lines-edit { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.add-lines { flex-wrap: wrap; align-items: center; width: 100%; }
+.pickers { flex-wrap: wrap; gap: 8px; align-items: center; }
+.pickers input, .pickers select { min-width: 200px; max-width: 320px; }
 .live-sums { align-self: flex-end; display: grid; grid-template-columns: max-content max-content; gap: 3px 18px; margin: 0; }
 .live-sums dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .live-sums .grand { font-weight: 720; }
@@ -422,11 +425,13 @@ button.icon { min-width: 36px; padding: 0 8px; }
   body { background: #fff; font-size: 12px; }
   .rail, .top, .banner, .no-print, .toast, .skip { display: none !important; }
   .app { display: block; }
-  .main { padding: 0; max-width: none; }
+  .main { padding: 12mm 12mm 10mm; max-width: none; }
   .panel { border: 0; padding: 0; }
   body.print-doc > :not(#print-root) { display: none !important; }
   body.print-doc #print-root { display: block; }
   #print-root .paper { border: 0; box-shadow: none; margin: 0; padding: 0; max-width: none; font-size: 12.5px; }
   #print-root .stamp, #print-root .letterhead-logo { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  @page { size: A4; margin: 14mm; }
+  /* No page margin: the browser then prints no date, title, address or page number. */
+  @page { size: A4; margin: 0; }
+  body.print-doc #print-root { padding: 14mm 14mm 12mm; }
 }
