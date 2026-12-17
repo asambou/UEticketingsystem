@@ -12,9 +12,10 @@ import { groupsPage } from './groups';
 import { dealsPage } from './deals';
 import { weeklyPage } from './weekly';
 import { registersPage } from './registers';
+import { stockIdsPage, stockPage, stockSetupPage } from './stock';
 
 export type PageKey = 'overview' | 'tickets' | 'tech' | 'manager' | 'report' | 'workload' | 'catalogue' | 'lists' | 'exports' | 'access'
-  | 'invoices' | 'approvals' | 'invoice-settings' | 'groups' | 'deals' | 'weekly' | 'registers';
+  | 'invoices' | 'approvals' | 'invoice-settings' | 'groups' | 'deals' | 'weekly' | 'registers' | 'stock' | 'stock-ids' | 'stock-setup';
 
 export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: Ctx): HTMLElement; allowed?(me: Profile, snap: Snapshot): boolean }> = {
   overview: { title: 'Overview', render: overviewPage },
@@ -33,5 +34,8 @@ export const PAGES: Record<PageKey, { title: string; lede?: string; render(ctx: 
   deals: { title: 'Deal calculator', lede: 'Cost a deal, check its margin, and turn it into a proforma.', render: dealsPage, allowed: (_me, s) => !!s.deals },
   weekly: { title: 'Weekly sales report', lede: 'Cash sales by week, the invoice tracker, and what customers owe.', render: weeklyPage, allowed: (_me, s) => !!s.sales },
   registers: { title: 'Contracts and debts', lede: 'NAWEC O&M spare parts, monthly O&M, tenders and old debts: what is owed, what is paid, and what is left.', render: registersPage, allowed: (_me, s) => !!s.sales },
+  stock: { title: 'Stock levels', lede: 'What is in each store. Tickets, approved invoices and cash sales with stock IDs take stock out on their own.', render: stockPage, allowed: (_me, s) => !!s.stock },
+  'stock-ids': { title: 'Stock IDs', lede: 'Every unit and batch received, where it is now, and what happened to it.', render: stockIdsPage, allowed: (_me, s) => !!s.stock },
+  'stock-setup': { title: 'Stores and products', lede: 'Where stock is kept, and what is stocked.', render: stockSetupPage, allowed: (_me, s) => !!s.stock },
   groups: { title: 'Groups', lede: 'What each group can use, who is in it, and who approves invoices.', render: groupsPage, allowed: (_me, s) => s.rights.owner },
 };

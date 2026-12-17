@@ -80,9 +80,14 @@ function addSaleForm(ctx: Ctx) {
     ev.preventDefault();
     const f = formValues(form);
     void ctx.run(form, async () => {
-      await ctx.backend.sales.add(newId(), { line_key: f.line_key, sale_date: f.sale_date, customer: f.customer, item: f.item,
-        qty: Number(f.qty), unit_price: Number(f.unit_price), currency: f.currency, note: '' });
-      ctx.toast('Sale recorded.');
+      if (f.codes?.trim()) {
+        await ctx.backend.stock.sale(newId(), f.line_key, f.sale_date, f.customer, f.codes, f.qty ? Number(f.qty) : null, Number(f.unit_price), f.currency, '');
+        ctx.toast('Sale recorded and the stock taken out.');
+      } else {
+        await ctx.backend.sales.add(newId(), { line_key: f.line_key, sale_date: f.sale_date, customer: f.customer, item: f.item,
+          qty: Number(f.qty), unit_price: Number(f.unit_price), currency: f.currency, note: '' });
+        ctx.toast('Sale recorded.');
+      }
       await ctx.refresh();
     });
   } } },
@@ -90,7 +95,8 @@ function addSaleForm(ctx: Ctx) {
     field('Business line', h('select', { name: 'line_key' }, options(sales.lines.map((l) => l.key), sales.lines[0]?.key ?? '', undefined, Object.fromEntries(sales.lines.map((l) => [l.key, l.label]))))),
     field('Date', h('input', { name: 'sale_date', type: 'date', value: today(), max: today(), required: true })),
     field('Customer', h('input', { name: 'customer', maxlength: 200 })),
-    field('Item sold', h('input', { name: 'item', list: 'sale-items', required: true, maxlength: 300 })),
+    ctx.snap.stock ? field('Stock IDs', h('input', { name: 'codes', autocomplete: 'off', placeholder: 'UG000012' }), 'If sold from stock: the item and its stock are filled in from the ID') : null,
+    field('Item sold', h('input', { name: 'item', list: 'sale-items', required: !ctx.snap.stock, maxlength: 300 }), ctx.snap.stock ? 'Not needed with a stock ID' : undefined),
     h('datalist', { id: 'sale-items' }, [...new Set(sales.entries.map((e) => e.item))].slice(0, 200).map((i) => h('option', { value: i }))),
     field('Quantity', h('input', { name: 'qty', type: 'number', min: '0', step: 'any', value: '1', required: true })),
     field('Unit price', h('input', { name: 'unit_price', type: 'number', min: '0', step: 'any', required: true })),

@@ -44,13 +44,14 @@ export function seedInvoices(day: string): DemoInvoiceState {
   const s: DemoInvoiceState = {
     ownerId: 'demo-ops',
     groups: [
-      { key: 'management', label: 'Management', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write' } },
-      { key: 'sales', label: 'Sales and business development', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write' } },
-      { key: 'finance', label: 'Finance', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write' } },
-      { key: 'operations', label: 'Operations', rights: { invoicing: 'read', sales_calculator: 'write', sales_report: 'read' } },
-      { key: 'technical', label: 'Technical', rights: { invoicing: 'none', sales_calculator: 'none', sales_report: 'none' } },
+      { key: 'management', label: 'Management', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write', stock: 'write' } },
+      { key: 'sales', label: 'Sales and business development', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write', stock: 'read' } },
+      { key: 'finance', label: 'Finance', rights: { invoicing: 'write', sales_calculator: 'write', sales_report: 'write', stock: 'read' } },
+      { key: 'operations', label: 'Operations', rights: { invoicing: 'read', sales_calculator: 'write', sales_report: 'read', stock: 'write' } },
+      { key: 'technical', label: 'Technical', rights: { invoicing: 'none', sales_calculator: 'none', sales_report: 'none', stock: 'read' } },
+      { key: 'stores', label: 'Stores and logistics', rights: { invoicing: 'none', sales_calculator: 'none', sales_report: 'none', stock: 'write' } },
     ],
-    members: { management: [], sales: ['demo-sales'], finance: ['demo-finance'], operations: ['demo-ops'], technical: ['demo-tech-a', 'demo-tech-b', 'demo-tech-c', 'demo-tech-d'] },
+    members: { management: [], stores: [], sales: ['demo-sales'], finance: ['demo-finance'], operations: ['demo-ops'], technical: ['demo-tech-a', 'demo-tech-b', 'demo-tech-c', 'demo-tech-d'] },
     approvers: [],
     settings: {
       company: { name: 'Demo Energy Company Ltd', address: '1 Example Road\nThe Gambia', phone: '000 0000' },
@@ -91,6 +92,8 @@ export function seedInvoices(day: string): DemoInvoiceState {
 }
 
 export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, _roles: () => StaffRole[], profiles: () => Profile[], changed: () => void) {
+  /** Set by the demo stock: told when a document is approved or cancelled. */
+  const hooks: { status?: (d: InvoiceDocument, lines: InvoiceLine[], from: string) => void } = {};
   const s = () => state();
   const RANK: Record<InvoiceLevel, number> = { none: 0, read: 1, write: 2 };
   const areaLevel = (p: Profile | undefined, area: Area): InvoiceLevel => {
@@ -205,6 +208,7 @@ export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, 
       if (!approve && !note.trim()) throw new Error('Say why the document is returned');
       if (approve) {
         touch(d, { status: 'approved', approved_by: a.id, approved_by_name: a.name, approved_at: new Date().toISOString(), review_note: note.trim() });
+        hooks.status?.(d, s().lines[d.id] ?? [], 'submitted');
         if (d.kind === 'receipt') {
           const inv = s().documents.find((x) => x.id === d.source_id)!;
           const paid = cents(inv.paid_amount + d.paid_amount);
@@ -265,7 +269,9 @@ export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, 
         if (!approver(a)) throw new Error('Only an approver can cancel an approved document');
         if (d.kind === 'invoice' && d.paid_amount > 0) throw new Error('This invoice has payments recorded');
       } else throw new Error('This document cannot be cancelled');
+      const from = d.status;
       touch(d, { status: 'cancelled', review_note: note.trim() });
+      hooks.status?.(d, s().lines[d.id] ?? [], from);
       event(id, a, 'cancelled', note.trim());
       return done(d);
     },
@@ -346,11 +352,11 @@ export function demoInvoicing(state: () => DemoInvoiceState, me: () => Profile, 
   function rights(): Rights {
     const p = me();
     return {
-      invoicing: level(p), sales_calculator: areaLevel(p, 'sales_calculator'), sales_report: areaLevel(p, 'sales_report'),
+      invoicing: level(p), sales_calculator: areaLevel(p, 'sales_calculator'), sales_report: areaLevel(p, 'sales_report'), stock: areaLevel(p, 'stock'),
       owner: p.id === s().ownerId,
       groups: s().groups.filter((g) => (s().members[g.key] ?? []).includes(p.id)).map((g) => g.label),
     };
   }
   const inGroup = (p: Profile, key: string) => (s().members[key] ?? []).includes(p.id);
-  return { api, data, access, rights, areaLevel, inGroup, isOwner: (p: Profile) => p.id === s().ownerId };
+  return { api, data, access, rights, areaLevel, inGroup, hooks, isOwner: (p: Profile) => p.id === s().ownerId };
 }

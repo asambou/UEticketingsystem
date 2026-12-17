@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, newId, today } from '../domain';
 import {
   CURRENCIES, KIND_HEADING, KIND_LABEL, PAYMENT_METHODS, STATUS_LABEL, invoiceActions, invoiceTotals, isStamped, money, outstanding, quantity,
 } from '../invoicing';
+import { invoiceLinesFor } from '../stock';
 import type { Ctx } from '../app';
 import type { InvoiceData, InvoiceDocument, InvoiceDraft, InvoiceLineInput } from '../types';
 import letterheadUrl from '../assets/unique-energy-letterhead.jpg';
@@ -273,6 +274,7 @@ export function openInvoiceEditor(ctx: Ctx, opts: { id?: string; copyFrom?: stri
   };
   const matInput = h('input', { list: 'mat-list', 'aria-label': 'Material from the list', placeholder: 'Material from the list', autocomplete: 'off' });
   const matList = h('datalist', { id: 'mat-list' }, ctx.snap.catalogue.map((m) => h('option', { value: m.name })));
+  const stockPick = h('input', { 'aria-label': 'Stock IDs', placeholder: 'Stock IDs, e.g. UG000012', autocomplete: 'off' });
   const withMaterials = ctx.snap.tickets.filter((t) => ctx.snap.materials.some((m) => m.ticket_id === t.id));
   const ticketPick = h('select', { 'aria-label': 'Ticket with recorded materials' },
     h('option', { value: '' }, withMaterials.length ? 'Materials from a ticket' : 'No ticket has materials recorded'),
@@ -294,7 +296,15 @@ export function openInvoiceEditor(ctx: Ctx, opts: { id?: string; copyFrom?: stri
       for (const m of used) totals.set(m.material, (totals.get(m.material) ?? 0) + m.qty);
       addRows([...totals].map(([d, q]) => ({ item_code: '', description: d, quantity: q, unit_price: 0 })));
       ctx.toast(`${totals.size} material lines added. Enter their prices.`);
-    } } }, 'Add ticket materials'));
+    } } }, 'Add ticket materials'),
+    ctx.snap.stock ? stockPick : null,
+    ctx.snap.stock ? h('button', { type: 'button', class: 'ghost', on: { click: () => {
+      try {
+        addRows(invoiceLinesFor(ctx.snap.stock!, stockPick.value));
+        stockPick.value = '';
+        ctx.toast('Stock lines added. Enter their prices. The stock comes out when the invoice is approved.');
+      } catch (e) { ctx.toast((e as Error).message); stockPick.focus(); }
+    } } }, 'Add by stock ID') : null);
   const body = h('tbody');
   const form: HTMLFormElement = h('form', { class: 'grid-form' });
   const values = () => formValues(form);

@@ -144,6 +144,19 @@ export function openTicketDialog(first: Ctx, id: string) {
       field('Quantity', h('input', { name: 'qty', type: 'number', min: 0.01, max: 100000, step: 0.01, value: 1, required: true })),
       h('button', { type: 'submit' }, 'Record'));
 
+    // Stock IDs: records the material and takes the stock out, once (migration 018).
+    const stockForm: HTMLFormElement | null = snap.stock ? h('form', { class: 'material-form', on: { input: markDirty, submit: (e: Event) => {
+      e.preventDefault();
+      const f = formValues(stockForm!);
+      void ctx.run(stockForm!, async () => {
+        const n = await ctx.backend.stock.useOnTicket(t.id, f.codes, f.qty ? Number(f.qty) : null);
+        await saved(n === 1 ? 'Stock recorded and taken out of the store.' : `${n} stock IDs recorded and taken out of the store.`);
+      });
+    } } },
+      field('Stock IDs', h('input', { name: 'codes', required: true, placeholder: 'UG000012, UG000013', autocomplete: 'off' }), 'From the label on the item. Several: separate with commas.'),
+      field('Quantity', h('input', { name: 'qty', type: 'number', min: 0.01, step: 0.01, placeholder: 'Batch only' })),
+      h('button', { type: 'submit' }, 'Use from stock')) : null;
+
     clear(dlg,
       h('header', { class: 'sheet-head' },
         h('div', null,
@@ -171,8 +184,11 @@ export function openTicketDialog(first: Ctx, id: string) {
           edit ? note : null,
           h('section', null,
             h('h3', null, 'Materials used'),
-            used.length ? h('ul', { class: 'materials' }, used.map((m) => h('li', null, m.material, h('strong', null, `${m.qty} ${m.unit}`)))) : h('p', { class: 'empty' }, 'None recorded.'),
-            edit ? material : null))));
+            used.length ? h('ul', { class: 'materials' }, used.map((m) => h('li', null, m.material,
+              m.lot_id ? h('span', { class: 'sub' }, snap.stock?.lots.find((l) => l.id === m.lot_id)?.code ?? 'From stock') : null,
+              h('strong', null, `${m.qty} ${m.unit}`)))) : h('p', { class: 'empty' }, 'None recorded.'),
+            edit && stockForm ? h('details', { class: 'stock-use' }, h('summary', null, 'Use items from stock'), stockForm) : null,
+            edit ? (stockForm ? h('details', null, h('summary', null, 'Record without a stock ID'), material) : material) : null))));
   }
 
   // The app fires desk:data with fresh data after every reload (own saves and colleagues' changes).
