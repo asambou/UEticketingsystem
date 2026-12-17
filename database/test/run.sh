@@ -49,6 +49,8 @@ run database/migrations/011_add_materials.sql
 run database/test/v4/40_materials.sql
 run database/migrations/012_access_groups.sql
 run database/test/v4/50_groups.sql
+run database/migrations/013_default_groups.sql
+run database/test/v4/60_default_groups.sql
 for m in database/migrations/*.sql; do
   case "$m" in */0[01][0-9]_*) ;; *) run "$m" ;; esac
 done
