@@ -201,5 +201,5 @@ Sales, Weekly report replaces the cash sales sheets, the Invoice Tracker and the
 - What customers owe: approved invoices not fully paid, and imported ones the tracker marks unpaid, by customer and age (1 to 30, 31 to 60, 61 to 90, over 90 days from the invoice date), per currency.
 - Access: the sales_report area of the groups; the tracker and ageing also need invoice access.
 
-`database/import/weekly_report_from_workbook.py` writes private SQL (never committed) that brings in the workbook's cash sales rows and sets the tracker status and amount paid on the imported invoices. It matches by invoice number (SLI20260101 and SLI2026101 count as the same) and by total or sub total; a different amount is accepted only when the number is unique on both sides. Rows it cannot match are counted, not guessed.
+`database/import/weekly_report_from_workbook.py` writes private SQL (never committed) that brings in the workbook's cash sales rows and sets the tracker status and amount paid on the imported invoices. It matches by invoice number (SLI20260101 and SLI2026101 count as the same) together with the total or sub total. A number alone is not accepted, because the two workbooks sometimes number the same job differently. Rows it cannot match are counted, not guessed.
 
