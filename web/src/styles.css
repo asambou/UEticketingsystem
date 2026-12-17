@@ -505,7 +505,11 @@ button.icon { min-width: 36px; padding: 0 8px; }
 /* Contracts and debts (weekly report part 2) */
 .register-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 .register-totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
-.account-dialog { width: min(46rem, 96vw); }
+.account-dialog { width: min(46rem, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; border-radius: 10px; padding: 24px 28px 22px; box-shadow: 0 18px 48px rgb(23 34 49 / 0.25); }
+.account-dialog h2 { margin: 0 0 4px; line-height: 1.25; }
+.account-dialog .small { margin: 0 0 8px; }
+.account-dialog .row.wide { margin-top: 8px; }
+@media (max-width: 560px) { .account-dialog { padding: 18px 16px; } }
 .account-dialog .history ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.9em; }
 
 /* Stock (migration 018) */
