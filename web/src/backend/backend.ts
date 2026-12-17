@@ -1,5 +1,5 @@
 import type {
-  CustomerUpdate, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoicePerson, InvoiceSettings, Member, NewTicket,
+  CustomerUpdate, AccessOverview, Area, InvoiceDocument, InvoiceDraft, InvoiceLevel, InvoiceLineInput, InvoiceSettings, Member, NewTicket,
   Profile, QueueEntry, Release, Role, Snapshot, TechnicalActivity, Ticket, TicketChanges,
 } from '../types';
 
@@ -45,10 +45,17 @@ export interface Backend {
     pay(invoiceId: string, receiptId: string, amount: number, date: string, method: string, reference: string): Promise<InvoiceDocument>;
     cancel(id: string, version: number, note: string): Promise<InvoiceDocument>;
     /** Owner only. */
-    people(): Promise<InvoicePerson[]>;
-    setAccess(profileId: string, level: InvoiceLevel, approver: boolean): Promise<void>;
     updateSettings(s: InvoiceSettings): Promise<void>;
     setStamp(image: string | null): Promise<void>;
+  };
+
+  /** Groups: owners only. */
+  access: {
+    overview(): Promise<AccessOverview>;
+    createGroup(label: string): Promise<string>;
+    setRight(group: string, area: Area, level: InvoiceLevel): Promise<void>;
+    setMember(group: string, profileId: string, member: boolean): Promise<void>;
+    setApprover(profileId: string, approver: boolean): Promise<void>;
   };
 
   admin: {

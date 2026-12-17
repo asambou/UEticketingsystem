@@ -112,6 +112,8 @@ export interface Snapshot {
   directory: DirectoryEntry[];
   /** Invoicing data, or null when the signed-in person has no invoicing access. */
   invoicing: InvoiceData | null;
+  /** What the signed-in person's groups allow in each area (migration 012). */
+  rights: Rights;
 }
 
 export interface NewTicket {
@@ -270,4 +272,15 @@ export interface InvoiceDraft {
   terms: string;
   show_bank_details: boolean;
 }
-export interface InvoicePerson { id: string; name: string; role: Role; eligible: boolean; level: InvoiceLevel; approver: boolean; owner: boolean }
+
+// Access groups (migration 012) ------------------------------------------------
+export type Area = 'invoicing' | 'sales_calculator' | 'sales_report';
+export const AREAS: { key: Area; label: string }[] = [
+  { key: 'invoicing', label: 'Invoicing' },
+  { key: 'sales_calculator', label: 'Sales calculator' },
+  { key: 'sales_report', label: 'Weekly sales report' },
+];
+export interface Rights { invoicing: InvoiceLevel; sales_calculator: InvoiceLevel; sales_report: InvoiceLevel; owner: boolean; groups: string[] }
+export interface AccessGroup { key: string; label: string; rights: Partial<Record<Area, InvoiceLevel>> }
+export interface AccessPerson { id: string; name: string; role: Role; groups: string[]; approver: boolean; owner: boolean; invoicing: InvoiceLevel }
+export interface AccessOverview { groups: AccessGroup[]; people: AccessPerson[] }

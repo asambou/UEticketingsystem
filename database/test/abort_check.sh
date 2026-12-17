@@ -33,3 +33,20 @@ STATE=$("${PSQL[@]}" -At -c "select to_regclass('public.staff_roles') is null an
 [ "$STATE" = "t" ] || { echo "FAIL: state changed after aborted migration 006"; exit 1; }
 dropdb "$DB"
 echo " PASS: migration 006 stops on an unmapped dispatcher and leaves the database unchanged."
+
+# Migration 012 stops, changing nothing, if anyone would lose invoice access.
+createdb "$DB"
+"${PSQL[@]}" -f database/test/supabase_stub.sql 2>/dev/null
+"${PSQL[@]}" -f database/schema.sql
+for m in database/migrations/00[2-7]_*.sql; do "${PSQL[@]}" -f "$m" >/dev/null; done
+"${PSQL[@]}" -f database/test/v4/00_invoice_people.sql >/dev/null
+"${PSQL[@]}" -f database/test/v4/15_alex.sql >/dev/null
+for m in database/migrations/00[89]_*.sql database/migrations/01[01]_*.sql; do "${PSQL[@]}" -v ON_ERROR_STOP=1 -f "$m" >/dev/null || { echo "FAIL: setup migration $m"; exit 1; }; done
+"${PSQL[@]}" -c "insert into public.invoice_access(profile_id, level) values ('00000000-0000-4000-8000-000000000a04', 'write')" >/dev/null
+if "${PSQL[@]}" -f database/migrations/012_access_groups.sql >/dev/null 2>&1; then
+  echo "FAIL: migration 012 accepted a move that removes someone's invoice access"; exit 1
+fi
+STATE=$("${PSQL[@]}" -At -c "select to_regclass('public.access_groups') is null and to_regclass('public.invoice_access') is not null")
+[ "$STATE" = "t" ] || { echo "FAIL: state changed after aborted migration 012"; exit 1; }
+dropdb "$DB"
+echo " PASS: migration 012 stops if anyone would lose invoice access and leaves the database unchanged."
