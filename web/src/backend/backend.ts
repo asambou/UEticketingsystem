@@ -30,6 +30,8 @@ export interface Backend {
   recordTechnical(id: string, version: number, a: TechnicalActivity): Promise<Ticket>;
   recordCustomer(id: string, version: number, u: CustomerUpdate): Promise<Ticket>;
   addMaterial(id: string, material: string, qty: number): Promise<void>;
+  /** Adds an item to the materials list (staff who run tickets). */
+  addCatalogueItem(name: string, unit: string): Promise<void>;
 
   /** Calls back when tickets, history or materials change anywhere. Returns an unsubscribe function. */
   subscribe(onChange: () => void): () => void;

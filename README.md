@@ -173,5 +173,9 @@ The output contains customer data. Write it outside this repository and never co
 
 It also writes `import_invoices-part1.sql` and onwards, small enough to paste into the SQL Editor. Run them in order after migration 008. Every statement skips rows that already exist, so a part can be re-run.
 
-Apply order: `007_finance_runs_tickets.sql`, then `008_invoicing.sql` (it stops if Abdoulie has no staff profile), then the private import parts, then `009_invoice_owners.sql`. The front end works before 008: without it the invoicing section stays hidden.
+Apply order: `007_finance_runs_tickets.sql`, then `008_invoicing.sql` (it stops if Abdoulie has no staff profile), then the private import parts, then `009_invoice_owners.sql`.
+
+`010_where_clauses.sql` adds a WHERE clause to the four statements Supabase refused from the app (saving invitations, the release approval, invoice settings and removing the stamp). Supabase rejects any UPDATE or DELETE without WHERE from app requests; the database tests fail if a function ever has one again. `011_add_materials.sql` lets staff who run tickets add items to the materials list.
+
+If the import reader is corrected later, `python3 -I database/import/invoices_from_workbook.py --repair WORKBOOK.xlsx REPAIR.sql` writes SQL that fixes customer details and job titles of the imported documents in place, without touching amounts or lines. Like the import, its output holds customer data and is never committed. The front end works before 008: without it the invoicing section stays hidden.
 

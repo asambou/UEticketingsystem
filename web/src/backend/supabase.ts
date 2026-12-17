@@ -153,6 +153,7 @@ export function liveBackend(url: string, publishableKey: string): Backend {
     recordTechnical: (id, version, a) => rpc('record_technical_activity', { p_id: id, p_version: version, p: a }),
     recordCustomer: (id, version, u) => rpc('record_customer_update', { p_id: id, p_version: version, p: u }),
     addMaterial: async (id, material, qty) => { await rpc('add_ticket_material', { p_id: id, p_material: material, p_qty: qty }); },
+    addCatalogueItem: async (name, unit) => { await rpc('add_catalogue_item', { p_name: name, p_unit: unit }); },
 
     subscribe(onChange) {
       const channel = sb.channel('service-desk');

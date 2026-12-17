@@ -264,6 +264,37 @@ export function openInvoiceEditor(ctx: Ctx, opts: { id?: string; copyFrom?: stri
   custInput.addEventListener('input', syncCustomer);
 
   const sums = h('dl', { class: 'live-sums', 'aria-live': 'polite' });
+  // Lines from the materials list, or from the materials recorded on a ticket.
+  // Prices are typed: the materials list has no prices.
+  const addRows = (items: InvoiceLineInput[]) => {
+    if (rows.length === 1 && !rows[0].description && !rows[0].unit_price) rows.splice(0, 1);
+    rows.push(...items);
+    redraw();
+  };
+  const matInput = h('input', { list: 'mat-list', 'aria-label': 'Material from the list', placeholder: 'Material from the list', autocomplete: 'off' });
+  const matList = h('datalist', { id: 'mat-list' }, ctx.snap.catalogue.map((m) => h('option', { value: m.name })));
+  const withMaterials = ctx.snap.tickets.filter((t) => ctx.snap.materials.some((m) => m.ticket_id === t.id));
+  const ticketPick = h('select', { 'aria-label': 'Ticket with recorded materials' },
+    h('option', { value: '' }, withMaterials.length ? 'Materials from a ticket' : 'No ticket has materials recorded'),
+    withMaterials.map((t) => h('option', { value: t.id }, `${t.number}: ${t.customer}, ${t.title}`.slice(0, 90))));
+  const pickers = h('div', { class: 'row pickers' },
+    matInput, matList,
+    h('button', { type: 'button', class: 'ghost', on: { click: () => {
+      const m = ctx.snap.catalogue.find((x) => x.name === matInput.value);
+      if (!m) { matInput.focus(); return; }
+      addRows([{ item_code: '', description: m.name, quantity: 1, unit_price: 0 }]);
+      matInput.value = '';
+    } } }, 'Add item'),
+    ticketPick,
+    h('button', { type: 'button', class: 'ghost', disabled: !withMaterials.length, on: { click: () => {
+      const used = ctx.snap.materials.filter((m) => m.ticket_id === ticketPick.value);
+      if (!used.length) { ticketPick.focus(); return; }
+      // One line per material, quantities added together.
+      const totals = new Map<string, number>();
+      for (const m of used) totals.set(m.material, (totals.get(m.material) ?? 0) + m.qty);
+      addRows([...totals].map(([d, q]) => ({ item_code: '', description: d, quantity: q, unit_price: 0 })));
+      ctx.toast(`${totals.size} material lines added. Enter their prices.`);
+    } } }, 'Add ticket materials'));
   const body = h('tbody');
   const form: HTMLFormElement = h('form', { class: 'grid-form' });
   const values = () => formValues(form);
@@ -339,7 +370,9 @@ export function openInvoiceEditor(ctx: Ctx, opts: { id?: string; copyFrom?: stri
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'ID'), h('th', { scope: 'col' }, 'Description'), h('th', { scope: 'col' }, 'Quantity'),
           h('th', { scope: 'col' }, 'Price'), h('th', { scope: 'col', class: 'n' }, 'Total'), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Remove')))),
         body)),
-      h('button', { type: 'button', class: 'ghost', on: { click: () => { rows.push({ item_code: '', description: '', quantity: 1, unit_price: 0 }); redraw(); } } }, 'Add line'),
+      h('div', { class: 'row add-lines' },
+        h('button', { type: 'button', class: 'ghost', on: { click: () => { rows.push({ item_code: '', description: '', quantity: 1, unit_price: 0 }); redraw(); } } }, 'Add line'),
+        pickers),
       sums),
     field('Terms and notes', h('textarea', { name: 'terms', rows: 3, maxlength: 4000, placeholder: 'Payment terms, warranty, delivery' }, from?.terms ?? ''), undefined, true),
     h('label', { class: 'check wide' }, h('input', { type: 'checkbox', name: 'show_bank_details', checked: from?.show_bank_details ?? false }),

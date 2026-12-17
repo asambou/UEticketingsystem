@@ -5,6 +5,7 @@ The output holds customer data: write it outside the repository and never
 commit it. The workbook itself is not read from or written to the repository.
 
 Usage: python3 -I invoices_from_workbook.py WORKBOOK.xlsx OUTPUT.sql [REPORT.json]
+       python3 -I invoices_from_workbook.py --repair WORKBOOK.xlsx REPAIR.sql
 
 Imported documents keep the workbook's numbers and the totals as the
 workbook computed them (status issued, legacy). Anything the reader could
@@ -123,18 +124,37 @@ def read_sheet(ws, wf):
     start = (title_row or 13) + 1
     block = [(r, text(grid[(r, 2)])) for r in range(start, hr) if (r, 2) in grid and (r, 2) not in label_cells]
     block = [(r, t) for r, t in block if t and not t.upper() in KINDS]
-    job = ''
-    heads = [i for i, (_, t) in enumerate(block) if re.match(r'^(PRO ?FORMA?|INVOICE|QUOTATION|RECEIPT|FINANCIAL OFFER|PRO BONO)\b', t, re.I)]
-    if heads:
-        job = block[heads[-1]][1]
-        block = block[:heads[-1]] + block[heads[-1] + 1:]
-    elif block and block[-1][0] >= hr - 3 and len(block) > 1:
-        job = block[-1][1]
-        block = block[:-1]
-    cust_lines = [t for _, t in block]
-    name = cust_lines[0].rstrip(', ') if cust_lines else ''
+    # The customer block is the first run of consecutive rows; it ends at the
+    # first blank row. Below it sit the job title and, in many sheets, a
+    # leftover template line "Tell: ..." that is not the customer's.
     phone_label = r'^(tell?|telephone|phone|mob(ile)?)\b\.?\s*:?\s*'
     is_phone = lambda t: re.match(phone_label, t, re.I) or re.fullmatch(r'[0-9 /+-]{7,}', t)
+    run_end = 0
+    while run_end + 1 < len(block) and block[run_end + 1][0] == block[run_end][0] + 1:
+        run_end += 1
+    below = [(r, t) for r, t in block[run_end + 1:] if not re.match(phone_label, t, re.I)] if block else []
+    block = block[:run_end + 1]
+    job = ''
+    heads = [i for i, (_, t) in enumerate(block) if re.match(r'^(PRO ?FORMA?|INVOICE|QUOTATION|RECEIPT|FINANCIAL OFFER|PRO BONO)\b', t, re.I)]
+    looks_like_job = lambda r, t: (re.match(r'^(PRO ?FORMA?|PRFORMA|INVOICE|QUOTATION|RECEIPT|FINANCIAL OFFER|PRO BONO|MONTHLY|QUARTERLY)\b', t, re.I)
+                                    or (t.upper() == t and len(t) > 25) or r >= hr - 3)
+    # A phone line right after the job title is the template's, not the customer's.
+    while len(block) > 2 and re.match(phone_label, block[-1][1], re.I) and looks_like_job(*block[-2]):
+        block = block[:-1]
+    if below:
+        job = below[-1][1]
+    elif heads and heads[-1] > 0:
+        job = block[heads[-1]][1]
+        block = block[:heads[-1]] + block[heads[-1] + 1:]
+    elif len(block) > 1 and looks_like_job(*block[-1]):
+        job = block[-1][1]
+        block = block[:-1]
+    elif len(block) == 1 and looks_like_job(*block[0]) and len(block[0][1]) > 40:
+        # Only a job title, no customer written on the sheet.
+        job = block[0][1]
+        block = []
+    cust_lines = [t for _, t in block]
+    name = cust_lines[0].rstrip(', ') if cust_lines else ''
     phone = ' / '.join(re.sub(phone_label, '', t, flags=re.I) for t in cust_lines[1:] if is_phone(t))
     email = ' '.join(t for t in cust_lines[1:] if '@' in t and ' ' not in t)
     address = '\n'.join(t for t in cust_lines[1:] if not is_phone(t) and t != email)
@@ -280,7 +300,51 @@ def lit(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
+def repair(src, out):
+    """SQL that corrects customer details and job titles of imported documents
+    in place, after a reader fix. Amounts, numbers and lines are not touched."""
+    wb = openpyxl.load_workbook(src, data_only=True)
+    docs = [d for d in (read_sheet(ws, None)[0] for ws in wb.worksheets) if d]
+    customers = {}
+    for d in docs:
+        c = d['customer']
+        key = (c['code'].lower(), c['name'].lower())
+        if key not in customers:
+            customers[key] = dict(c, id=str(uuid.uuid5(NS, 'customer|%s|%s' % key)))
+        else:
+            for f in ('address', 'phone', 'email', 'vat_no'):
+                if not customers[key][f] and c[f]:
+                    customers[key][f] = c[f]
+        d['customer_id'] = customers[key]['id']
+    cust_json = json.dumps(list(customers.values()), ensure_ascii=False).replace("'", "''")
+    doc_json = json.dumps([{'id': d['id'], 'customer_id': d['customer_id'], 'customer': d['customer'], 'title': d['title'][:300]} for d in docs],
+                          ensure_ascii=False).replace("'", "''")
+    sql = [
+        '-- Repairs customer details and job titles of imported workbook documents. Contains customer data: do not commit.',
+        '-- Safe to re-run. Amounts, numbers and lines are not changed.',
+        'begin;',
+        "insert into public.invoice_customers(id, code, name, address, phone, email, vat_no) "
+        "select x.id, x.code, x.name, x.address, x.phone, x.email, x.vat_no from jsonb_to_recordset('%s'::jsonb) "
+        "as x(id uuid, code text, name text, address text, phone text, email text, vat_no text) "
+        "on conflict (id) do update set address = excluded.address, phone = excluded.phone, email = excluded.email, vat_no = excluded.vat_no;" % cust_json,
+        "with x as (select * from jsonb_to_recordset('%s'::jsonb) as x(id uuid, customer_id uuid, customer jsonb, title text)) "
+        "update public.invoice_documents d set customer_id = x.customer_id, customer = x.customer, title = x.title "
+        "from x where d.id = x.id and d.legacy and (d.customer_id, d.customer, d.title) is distinct from (x.customer_id, x.customer, x.title);" % doc_json,
+        '-- Customers created by the first import that no document uses any more.',
+        "delete from public.invoice_customers c where c.created_by is null and not exists (select 1 from public.invoice_documents d where d.customer_id = c.id);",
+        'do $$ begin if (select count(*) from public.invoice_documents where legacy) <> %d then raise exception \'Unexpected number of imported documents. Nothing changed.\'; end if; end $$;' % len(docs),
+        'commit;',
+        "select count(*) as imported_documents, count(distinct customer_id) as customers_used from public.invoice_documents where legacy;",
+    ]
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(sql) + '\n')
+    print('repair for', len(docs), 'documents and', len(customers), 'customers written')
+
+
 def main():
+    if sys.argv[1] == '--repair':
+        repair(sys.argv[2], sys.argv[3])
+        return
     src, out = sys.argv[1], sys.argv[2]
     report_path = sys.argv[3] if len(sys.argv) > 3 else None
     wb = openpyxl.load_workbook(src, data_only=True)

@@ -6,7 +6,7 @@ import { ConflictError } from './backend';
 import { demoInvoicing, seedInvoices, type DemoInvoiceState } from './demo-invoicing';
 import { DEMO_CATALOGUE, DEMO_LISTS, DEMO_ROLES } from './reference';
 import { addDays, checkTicketState, configureRoles, isManaging, listValues, today } from '../domain';
-import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent } from '../types';
+import type { MaterialUse, Profile, Snapshot, Ticket, TicketChanges, TicketEvent, CatalogueItem } from '../types';
 
 const KEY = 'ug-service-desk-demo-v5';
 
@@ -18,6 +18,7 @@ interface DemoState {
   materials: MaterialUse[];
   seq: { ticket: number; event: number; material: number };
   invoicing: DemoInvoiceState;
+  catalogue?: CatalogueItem[];
 }
 
 const PROFILES: Profile[] = [
@@ -88,6 +89,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     if (!t) throw new Error('Ticket not found');
     return t;
   };
+  const catalogue = () => s.catalogue ?? DEMO_CATALOGUE;
   const invoicing = demoInvoicing(() => s.invoicing, me, () => DEMO_ROLES, () => s.profiles, changed);
   const nameOf = (id: string | null) => s.profiles.find((p) => p.id === id)?.name ?? null;
   const ref = (list: string, v: string, label: string) => {
@@ -159,7 +161,7 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async requestPasswordReset() {},
     async setOwnPassword() {},
     async load(): Promise<Snapshot> {
-      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: DEMO_CATALOGUE, directory: [], invoicing: invoicing.data() });
+      return structuredClone({ me: me(), profiles: s.profiles, tickets: [...s.tickets].reverse(), events: s.events, materials: s.materials, lists: DEMO_LISTS, roles: DEMO_ROLES, catalogue: catalogue(), directory: [], invoicing: invoicing.data() });
     },
     async myMembership() { return { role: me().role, active: true }; },
 
@@ -224,11 +226,20 @@ export function demoBackend(storage: Storage = window.localStorage): Backend & {
     async addMaterial(id, material, qty) {
       const t = find(id);
       if (!isManaging(me().role) && t.assignee_id !== me().id) throw new Error('Only the assigned technician may update this ticket');
-      const m = DEMO_CATALOGUE.find((x) => x.name === material);
+      const m = catalogue().find((x) => x.name === material);
       if (!m) throw new Error('Material is not in the catalogue');
       if (!(qty > 0 && qty <= 100000)) throw new Error('Enter a positive quantity');
       const e = event(id, 'material', 'Internal Follow-up', `Material used: ${m.name} × ${qty} ${m.unit}`, {}, { material: m.name, qty, unit: m.unit });
       s.materials.push({ id: ++s.seq.material, ticket_id: id, event_id: e.id, material: m.name, unit: m.unit, qty, recorded_at: e.at, recorded_by: me().id });
+      changed();
+    },
+    async addCatalogueItem(name, unit) {
+      if (!isManaging(me().role)) throw new Error('Your role cannot add materials');
+      const n = name.trim();
+      if (n.length < 2 || n.length > 120) throw new Error('Give the material a name (2 to 120 characters)');
+      if (!DEMO_LISTS.unit?.some((u) => u.value === unit)) throw new Error('Choose a unit from the list');
+      if (catalogue().some((m) => m.name.toLowerCase() === n.toLowerCase())) throw new Error('That material is already in the list');
+      s.catalogue = [...catalogue(), { name: n, unit }];
       changed();
     },
     subscribe(onChange) { listeners.add(onChange); return () => listeners.delete(onChange); },
