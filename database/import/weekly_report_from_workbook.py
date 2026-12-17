@@ -8,7 +8,7 @@ The output holds customer data: write it outside the repository, never commit it
 
 Usage: python3 -I weekly_report_from_workbook.py WORKBOOK.xlsx OUTPUT.sql
 Run the output after migration 015 and after the invoice import. Re-running
-it is safe: rows already imported are skipped and statuses are set again.
+it is safe: rows already imported are skipped, and statuses are cleared and set again.
 """
 import datetime
 import json
@@ -86,23 +86,23 @@ def main():
     sql.append("create temporary table tracker_status(number text, amount numeric, status text, paid numeric) on commit drop;")
     sql.append("insert into tracker_status select x.number, x.amount, x.status, x.paid from jsonb_to_recordset(%s::jsonb) "
                "as x(number text, amount numeric, status text, paid numeric);" % lit(json.dumps(statuses)))
-    # Matching: the number in either form (SLI20260101 and SLI2026101 are the same), and the tracker's
-    # amount equal to the invoice total or sub total. A different amount is accepted only when the
-    # number appears once in the tracker and once among the imported invoices (a revised invoice).
+    # Matching: the number in either form (SLI20260101 and SLI2026101 are the same) and the tracker's
+    # amount equal to the invoice total or sub total. Nothing else: the two workbooks sometimes number
+    # the same job differently, so a number alone is not proof. Unmatched rows are counted, not guessed.
     norm = "(case when %s ~ '^SLI2026[0-9]+$' then 'SLI2026' || ltrim(substr(%s, 8), '0') else %s end)"
     sql.append("create temporary table doc_key on commit drop as select d.id, %s as k, d.total, d.subtotal from public.invoice_documents d where d.legacy;"
                % (norm % ('upper(d.number)', 'upper(d.number)', 'upper(d.number)')))
     sql.append("create temporary table matched on commit drop as "
-               "select distinct on (d.id) d.id, t.status, t.paid, abs(d.total - t.amount) >= 1 and abs(d.subtotal - t.amount) >= 1 as amount_differs "
+               "select distinct on (d.id) d.id, t.status, t.paid "
                "from tracker_status t join doc_key d on d.k = %s "
                "where abs(d.total - t.amount) < 1 or abs(d.subtotal - t.amount) < 1 "
-               "or ((select count(*) from tracker_status t2 where %s = %s) = 1 and (select count(*) from doc_key d2 where d2.k = d.k) = 1) "
                "order by d.id, least(abs(d.total - t.amount), abs(d.subtotal - t.amount));"
-               % (norm % ('t.number', 't.number', 't.number'), norm % ('t2.number', 't2.number', 't2.number'), norm % ('t.number', 't.number', 't.number')))
+               % (norm % ('t.number', 't.number', 't.number'),))
+    # Start from a clean slate each run, so an earlier run cannot leave a status behind.
+    sql.append("update public.invoice_documents set workbook_status = null, paid_amount = 0 where legacy and workbook_status is not null;")
     sql.append("update public.invoice_documents d set workbook_status = m.status, paid_amount = least(m.paid, d.total) from matched m where d.id = m.id and d.legacy;")
     sql.append("select (select count(*) from public.sales_entries where recorded_by_name = 'Workbook import') as cash_sales_imported, "
                "(select count(*) from matched) as invoices_with_tracker_status, "
-               "(select count(*) from matched where amount_differs) as matched_with_a_different_amount, "
                "(select count(*) from tracker_status) - (select count(*) from matched) as tracker_rows_not_matched;")
     sql.append('commit;')
     with open(out, 'w', encoding='utf-8') as f:
